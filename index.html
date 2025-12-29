@@ -1,0 +1,3576 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Einpanding - Translator</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        background: #1a1a2e;
+        min-height: 100vh;
+        color: #e8e8f0;
+      }
+      .container {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 15px;
+      }
+
+      header {
+        text-align: center;
+        padding: 20px 0;
+      }
+      .logo {
+        font-size: clamp(1.8rem, 6vw, 2.5rem);
+        font-weight: 700;
+        color: #00d4ff;
+      }
+      .tagline {
+        color: #888;
+        margin-top: 5px;
+        font-size: clamp(0.8rem, 2.5vw, 0.95rem);
+      }
+
+      /* Przełącznik kierunku */
+      .direction-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 15px;
+        margin: 15px 0;
+        flex-wrap: wrap;
+      }
+      .dir-label {
+        font-size: clamp(0.85rem, 2.5vw, 1rem);
+        color: #888;
+        padding: 8px 15px;
+        border-radius: 20px;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .dir-label.active {
+        color: #00d4ff;
+        background: rgba(0, 212, 255, 0.1);
+      }
+      .swap-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: #2a2a4a;
+        border: 2px solid #00d4ff;
+        color: #00d4ff;
+        font-size: 1.3rem;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* Główny translator */
+      .translator {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px;
+        background: #333;
+        border-radius: 12px;
+        overflow: hidden;
+        margin: 15px 0;
+      }
+      @media (max-width: 700px) {
+        .translator {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        background: #1e1e3a;
+        padding: 15px;
+        min-height: 200px;
+        display: flex;
+        flex-direction: column;
+      }
+      .panel-header {
+        font-size: clamp(0.75rem, 2vw, 0.85rem);
+        color: #00d4ff;
+        margin-bottom: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+
+      /* Pole wejściowe */
+      .input-area {
+        flex: 1;
+        background: transparent;
+        border: none;
+        color: #fff;
+        font-size: clamp(1.1rem, 4vw, 1.4rem);
+        resize: none;
+        font-family: inherit;
+        line-height: 1.5;
+        min-height: 100px;
+      }
+      .input-area:focus {
+        outline: none;
+      }
+      .input-area::placeholder {
+        color: #555;
+      }
+
+      /* Wynik - duży tekst */
+      .output-text {
+        font-size: clamp(1.1rem, 4vw, 1.4rem);
+        line-height: 1.5;
+        color: #fff;
+        word-break: break-word;
+        margin-bottom: 10px;
+      }
+
+      /* Symbole Einpanding */
+      .symbols-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: flex-end;
+        min-height: 50px;
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      .word-symbols {
+        display: inline-flex;
+        align-items: flex-end;
+        background: rgba(0, 212, 255, 0.08);
+        padding: 4px 6px;
+        border-radius: 6px;
+        gap: 1px;
+        flex-shrink: 0;
+      }
+      .word-symbols canvas {
+        display: block;
+        flex-shrink: 0;
+      }
+
+      /* Fonetyka */
+      .phonetic {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid #333;
+        color: #888;
+        font-size: clamp(0.9rem, 3vw, 1rem);
+        word-break: break-word;
+      }
+
+      /* Przyciski */
+      .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid #333;
+        flex-wrap: wrap;
+      }
+      .btn {
+        padding: 12px 20px;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        font-size: clamp(0.85rem, 2.5vw, 0.95rem);
+        font-weight: 500;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .btn-primary {
+        background: linear-gradient(135deg, #00d4ff, #0099cc);
+        color: #000;
+        flex: 1;
+      }
+      .btn-secondary {
+        background: #2a2a4a;
+        color: #00d4ff;
+        border: 1px solid #00d4ff;
+      }
+
+      /* Ładowanie */
+      .loading {
+        display: none;
+        color: #00d4ff;
+        padding: 20px;
+        text-align: center;
+      }
+      .loading.visible {
+        display: block;
+      }
+
+      /* Zasady */
+      .rules-panel {
+        background: #1e1e3a;
+        border-radius: 12px;
+        padding: 15px;
+        margin-top: 20px;
+      }
+      .rules-title {
+        color: #00d4ff;
+        margin-bottom: 12px;
+        font-size: clamp(0.95rem, 3vw, 1.1rem);
+      }
+      .rules-list {
+        list-style: none;
+      }
+      .rules-list li {
+        padding: 6px 0;
+        color: #aaa;
+        font-size: clamp(0.8rem, 2.5vw, 0.9rem);
+        border-bottom: 1px solid #2a2a4a;
+      }
+      .rules-list li:last-child {
+        border: none;
+      }
+      .rules-list li::before {
+        content: "• ";
+        color: #00d4ff;
+      }
+
+      /* Alfabet */
+      .alphabet-toggle {
+        background: transparent;
+        border: 1px dashed #444;
+        color: #888;
+        padding: 12px;
+        width: 100%;
+        border-radius: 8px;
+        cursor: pointer;
+        margin-top: 12px;
+        font-size: clamp(0.8rem, 2.5vw, 0.9rem);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .alphabet-grid {
+        display: none;
+        grid-template-columns: repeat(auto-fill, minmax(55px, 1fr));
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .alphabet-grid.open {
+        display: grid;
+      }
+      .letter-card {
+        background: #2a2a4a;
+        border-radius: 8px;
+        padding: 8px 4px;
+        text-align: center;
+      }
+      .letter-latin {
+        color: #00d4ff;
+        font-weight: bold;
+        font-size: clamp(0.8rem, 2.5vw, 0.9rem);
+      }
+      .letter-symbol {
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .letter-phonetic {
+        color: #666;
+        font-size: clamp(0.6rem, 2vw, 0.7rem);
+        margin-top: 4px;
+      }
+
+      /* Social media buttons */
+      .social-actions {
+        text-align: center;
+      }
+      .social-btns {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+      }
+      .social-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: none;
+        cursor: pointer;
+        font-size: 1.2rem;
+        background: #2a2a4a;
+        color: #fff;
+        transition: all 0.2s;
+      }
+      .social-btn:hover {
+        transform: scale(1.1);
+      }
+      #shareTwitter:hover {
+        background: #1da1f2;
+      }
+      #shareFacebook:hover {
+        background: #1877f2;
+      }
+      #shareWhatsapp:hover {
+        background: #25d366;
+      }
+      #shareTelegram:hover {
+        background: #0088cc;
+      }
+
+      /* Header z przyciskiem kursu */
+      .header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .header-left,
+      .header-right {
+        width: 100px;
+      }
+      .header-center {
+        text-align: center;
+      }
+      .header-right {
+        text-align: right;
+      }
+      .course-btn {
+        background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+        border: none;
+        color: white;
+        padding: 10px 16px;
+        border-radius: 20px;
+        font-size: 0.9rem;
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      /* Kurs - główne style */
+      .course-header {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 20px;
+      }
+      .course-header h2 {
+        color: #00d4ff;
+        margin: 0;
+      }
+      .back-btn {
+        background: #2a2a4a;
+        border: 1px solid #444;
+        color: #888;
+        padding: 8px 15px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.9rem;
+      }
+
+      .course-section {
+        margin-bottom: 20px;
+      }
+      .course-section h3 {
+        color: #fff;
+        margin-bottom: 15px;
+      }
+
+      /* Siatka poziomów */
+      .level-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 15px;
+      }
+      .level-card {
+        background: #1e1e3a;
+        border: 2px solid #333;
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .level-card:hover {
+        border-color: #00d4ff;
+        transform: translateY(-3px);
+      }
+      .level-card.locked {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .level-icon {
+        font-size: 2.5rem;
+        margin-bottom: 10px;
+      }
+      .level-title {
+        color: #fff;
+        font-weight: 600;
+        font-size: 1.1rem;
+      }
+      .level-desc {
+        color: #888;
+        font-size: 0.85rem;
+        margin-top: 5px;
+      }
+      .level-progress {
+        color: #00d4ff;
+        font-size: 0.9rem;
+        margin-top: 10px;
+        background: #2a2a4a;
+        padding: 5px 10px;
+        border-radius: 10px;
+      }
+
+      /* Widok lekcji */
+      .lesson-header {
+        display: flex;
+        justify-content: space-between;
+        color: #fff;
+        margin-bottom: 10px;
+      }
+      .lesson-progress-bar {
+        background: #2a2a4a;
+        height: 8px;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-bottom: 25px;
+      }
+      .lesson-progress-fill {
+        background: linear-gradient(90deg, #00d4ff, #00ff88);
+        height: 100%;
+        width: 0%;
+        transition: width 0.3s;
+      }
+
+      .question-area {
+        background: #1e1e3a;
+        border-radius: 12px;
+        padding: 25px;
+        min-height: 150px;
+        margin-bottom: 20px;
+      }
+      .question-text {
+        color: #fff;
+        font-size: 1.2rem;
+        margin-bottom: 15px;
+      }
+      .question-symbols {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin: 20px 0;
+      }
+      .question-hint {
+        color: #888;
+        font-size: 0.9rem;
+      }
+
+      .lesson-input-area {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 15px;
+      }
+      .answer-input {
+        flex: 1;
+        background: #2a2a4a;
+        border: 2px solid #444;
+        color: #fff;
+        padding: 15px;
+        border-radius: 8px;
+        font-size: 1.1rem;
+      }
+      .answer-input:focus {
+        outline: none;
+        border-color: #00d4ff;
+      }
+
+      .feedback {
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        display: none;
+      }
+      .feedback.correct {
+        display: block;
+        background: rgba(0, 255, 136, 0.1);
+        border: 1px solid #00ff88;
+        color: #00ff88;
+      }
+      .feedback.wrong {
+        display: block;
+        background: rgba(255, 107, 107, 0.1);
+        border: 1px solid #ff6b6b;
+        color: #ff6b6b;
+      }
+
+      /* Podsumowanie */
+      .summary-icon {
+        font-size: 4rem;
+        text-align: center;
+      }
+      #lessonSummary h3 {
+        text-align: center;
+        color: #00ff88;
+        font-size: 1.5rem;
+      }
+      .summary-stats {
+        display: flex;
+        justify-content: center;
+        gap: 40px;
+        margin: 25px 0;
+      }
+      .stat {
+        text-align: center;
+      }
+      .stat-value {
+        display: block;
+        font-size: 2rem;
+        color: #00d4ff;
+        font-weight: bold;
+      }
+      .stat-label {
+        color: #888;
+      }
+      #continueCourse {
+        display: block;
+        margin: 0 auto;
+      }
+
+      /* Ekran powitalny */
+      .welcome-box {
+        background: #1e1e3a;
+        border-radius: 16px;
+        padding: 30px;
+        text-align: center;
+      }
+      .welcome-box h3 {
+        color: #00d4ff;
+        font-size: 1.5rem;
+        margin-bottom: 10px;
+      }
+      .welcome-box p {
+        color: #888;
+        margin-bottom: 25px;
+      }
+
+      .start-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 15px;
+        margin-bottom: 25px;
+      }
+      .start-option {
+        background: #2a2a4a;
+        border: 2px solid #333;
+        border-radius: 12px;
+        padding: 20px 15px;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .start-option:hover {
+        border-color: #00d4ff;
+        transform: translateY(-3px);
+      }
+      .start-icon {
+        font-size: 2rem;
+        margin-bottom: 8px;
+      }
+      .start-title {
+        color: #fff;
+        font-weight: 600;
+        margin-bottom: 5px;
+      }
+      .start-desc {
+        color: #666;
+        font-size: 0.8rem;
+      }
+
+      .test-option {
+        margin-top: 20px;
+        padding-top: 20px;
+        border-top: 1px solid #333;
+      }
+
+      /* Test poziomujący */
+      .test-header {
+        text-align: center;
+        margin-bottom: 25px;
+      }
+      .test-header h3 {
+        color: #00d4ff;
+      }
+      .test-header p {
+        color: #888;
+      }
+      .test-progress {
+        text-align: center;
+        margin-top: 15px;
+        color: #888;
+      }
+
+      /* Główny widok kursu - ścieżka */
+      .course-path {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      .path-level {
+        text-align: center;
+        width: 100%;
+      }
+      .path-node {
+        background: #1e1e3a;
+        border: 3px solid #333;
+        border-radius: 50%;
+        width: 80px;
+        height: 80px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 10px;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      .path-node:hover {
+        border-color: #00d4ff;
+        transform: scale(1.05);
+      }
+      .path-node.completed {
+        border-color: #00ff88;
+        background: rgba(0, 255, 136, 0.1);
+      }
+      .path-node.current {
+        border-color: #00d4ff;
+        box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+      }
+      .path-node.locked {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .node-icon {
+        font-size: 1.5rem;
+      }
+      .node-title {
+        font-size: 0.7rem;
+        color: #fff;
+      }
+
+      .path-connector {
+        width: 4px;
+        height: 30px;
+        background: linear-gradient(to bottom, #333, #444);
+        border-radius: 2px;
+      }
+      .path-connector.completed {
+        background: linear-gradient(to bottom, #00ff88, #00d4ff);
+      }
+
+      .path-lessons {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .lesson-dot {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #333;
+        cursor: pointer;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.6rem;
+        color: #666;
+      }
+      .lesson-dot:hover {
+        background: #444;
+        transform: scale(1.1);
+      }
+      .lesson-dot.completed {
+        background: #00ff88;
+        color: #000;
+      }
+      .lesson-dot.current {
+        background: #00d4ff;
+        color: #000;
+      }
+      .lesson-dot.locked {
+        opacity: 0.3;
+        cursor: not-allowed;
+      }
+
+      .course-stats {
+        display: flex;
+        justify-content: center;
+        gap: 30px;
+        margin-top: 30px;
+        padding: 20px;
+        background: #1e1e3a;
+        border-radius: 12px;
+      }
+      .stat-box {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #fff;
+        font-size: 1.1rem;
+      }
+      .stat-icon {
+        font-size: 1.3rem;
+      }
+
+      /* Reset button */
+      .reset-btn {
+        display: block;
+        margin: 25px auto 0;
+        padding: 10px 20px;
+        background: transparent;
+        border: 1px solid #ff4444;
+        color: #ff4444;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        transition: all 0.2s;
+      }
+      .reset-btn:hover {
+        background: #ff4444;
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="header-row">
+          <div class="header-left"></div>
+          <div class="header-center">
+            <h1 class="logo">EINPANDING</h1>
+            <p class="tagline">Tajny język gier i social media</p>
+          </div>
+          <div class="header-right">
+            <button class="course-btn" id="courseBtn">📚 Kurs</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- GŁÓWNY WIDOK TŁUMACZA -->
+      <div id="translatorView">
+        <div class="direction-bar">
+          <span class="dir-label active" id="labelFrom">Polski English</span>
+          <button class="swap-btn" id="swapBtn">⇄</button>
+          <span class="dir-label" id="labelTo">Einpanding</span>
+        </div>
+
+        <div class="translator">
+          <div class="panel">
+            <div class="panel-header" id="inputHeader">Tekst</div>
+            <textarea
+              class="input-area"
+              id="inputText"
+              placeholder="Wpisz tekst..."
+            ></textarea>
+            <div class="actions">
+              <button class="btn btn-primary" id="translateBtn">Tłumacz</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header" id="outputHeader">Tłumaczenie</div>
+            <div class="loading" id="loading">Tłumaczę...</div>
+            <div id="outputArea">
+              <div class="output-text" id="outputText"></div>
+              <div class="symbols-container" id="symbolsContainer"></div>
+            </div>
+            <div class="phonetic" id="phonetic"></div>
+            <div class="actions">
+              <button class="btn btn-secondary" id="speakBtn">
+                🔊 Odsłuchaj
+              </button>
+              <button class="btn btn-secondary" id="copyBtn">📋 Kopiuj</button>
+            </div>
+            <div
+              class="social-actions"
+              id="socialActions"
+              style="display: none"
+            >
+              <p style="color: #888; font-size: 0.8rem; margin: 10px 0 8px">
+                Udostępnij:
+              </p>
+              <div class="social-btns">
+                <button class="social-btn" id="shareTwitter" title="Twitter/X">
+                  𝕏
+                </button>
+                <button class="social-btn" id="shareFacebook" title="Facebook">
+                  f
+                </button>
+                <button class="social-btn" id="shareWhatsapp" title="WhatsApp">
+                  💬
+                </button>
+                <button class="social-btn" id="shareTelegram" title="Telegram">
+                  ✈
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rules-panel">
+          <h2 class="rules-title">Zasady Einpanding</h2>
+          <p style="color: #888; font-size: 0.9rem">
+            Tajne zasady języka - odkryj je sam!
+          </p>
+          <button class="alphabet-toggle" id="alphabetToggle">
+            Pokaż alfabet i cyfry
+          </button>
+          <div class="alphabet-grid" id="alphabetGrid"></div>
+        </div>
+      </div>
+      <!-- koniec translatorView -->
+
+      <!-- WIDOK KURSU -->
+      <div id="courseView" style="display: none">
+        <div class="course-header">
+          <button class="back-btn" id="backToTranslator">← Tłumacz</button>
+          <h2>Kurs Einpanding</h2>
+        </div>
+
+        <!-- Ekran powitalny - wybór poziomu startowego -->
+        <div id="welcomeScreen" class="course-section">
+          <div class="welcome-box">
+            <h3>🎓 Witaj w kursie Einpanding!</h3>
+            <p>Wybierz od czego chcesz zacząć:</p>
+
+            <div class="start-options">
+              <div class="start-option" data-start="1">
+                <div class="start-icon">🔤</div>
+                <div class="start-title">Od podstaw</div>
+                <div class="start-desc">Zaczynam od alfabetu i symboli</div>
+              </div>
+
+              <div class="start-option" data-start="2">
+                <div class="start-icon">📝</div>
+                <div class="start-title">Znam alfabet</div>
+                <div class="start-desc">Chcę uczyć się słów</div>
+              </div>
+
+              <div class="start-option" data-start="3">
+                <div class="start-icon">💬</div>
+                <div class="start-title">Znam słowa</div>
+                <div class="start-desc">Chcę składać zdania</div>
+              </div>
+
+              <div class="start-option" data-start="4">
+                <div class="start-icon">🗣️</div>
+                <div class="start-title">Zaawansowany</div>
+                <div class="start-desc">Chcę ćwiczyć konwersacje</div>
+              </div>
+            </div>
+
+            <div class="test-option">
+              <button class="btn btn-secondary" id="takeTestBtn">
+                📋 Zrób test poziomujący
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Test poziomujący -->
+        <div id="placementTest" class="course-section" style="display: none">
+          <div class="test-header">
+            <h3>Test poziomujący</h3>
+            <p>
+              Odpowiedz na kilka pytań, żebyśmy dobrali dla Ciebie odpowiedni
+              poziom
+            </p>
+          </div>
+          <div id="testQuestionArea" class="question-area"></div>
+          <div class="lesson-input-area">
+            <input
+              type="text"
+              id="testAnswerInput"
+              class="answer-input"
+              placeholder="Wpisz odpowiedź..."
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+            <button class="btn btn-primary" id="checkTestAnswer">
+              Sprawdź
+            </button>
+          </div>
+          <div id="testFeedback" class="feedback"></div>
+          <button
+            class="btn btn-secondary"
+            id="nextTestQuestion"
+            style="display: none"
+          >
+            Dalej →
+          </button>
+          <div class="test-progress">
+            <span id="testProgress">1 / 10</span>
+          </div>
+        </div>
+
+        <!-- Główny widok kursu - ścieżka nauki -->
+        <div id="courseMain" class="course-section" style="display: none">
+          <div class="course-path">
+            <div class="path-level" data-level="1">
+              <div class="path-node" id="node1">
+                <div class="node-icon">🔤</div>
+                <div class="node-title">Alfabet</div>
+              </div>
+              <div class="path-lessons" id="lessons1"></div>
+            </div>
+
+            <div class="path-connector"></div>
+
+            <div class="path-level" data-level="2">
+              <div class="path-node" id="node2">
+                <div class="node-icon">📝</div>
+                <div class="node-title">Słowa</div>
+              </div>
+              <div class="path-lessons" id="lessons2"></div>
+            </div>
+
+            <div class="path-connector"></div>
+
+            <div class="path-level" data-level="3">
+              <div class="path-node" id="node3">
+                <div class="node-icon">💬</div>
+                <div class="node-title">Zdania</div>
+              </div>
+              <div class="path-lessons" id="lessons3"></div>
+            </div>
+
+            <div class="path-connector"></div>
+
+            <div class="path-level" data-level="4">
+              <div class="path-node" id="node4">
+                <div class="node-icon">🗣️</div>
+                <div class="node-title">Konwersacje</div>
+              </div>
+              <div class="path-lessons" id="lessons4"></div>
+            </div>
+          </div>
+
+          <div class="course-stats">
+            <div class="stat-box">
+              <span class="stat-icon">🔥</span>
+              <span id="streakCount">0</span> dni
+            </div>
+            <div class="stat-box">
+              <span class="stat-icon">⭐</span>
+              <span id="totalXP">0</span> XP
+            </div>
+          </div>
+
+          <button class="reset-btn" id="resetCourseBtn">🗑️ Resetuj kurs</button>
+        </div>
+
+        <!-- Lekcja -->
+        <div id="lessonView" class="course-section" style="display: none">
+          <div class="lesson-header">
+            <span id="lessonTitle">Lekcja 1</span>
+            <span id="lessonScore">0 / 10</span>
+          </div>
+          <div class="lesson-progress-bar">
+            <div class="lesson-progress-fill" id="lessonProgressFill"></div>
+          </div>
+
+          <div id="questionArea" class="question-area">
+            <!-- Pytania będą tu generowane -->
+          </div>
+
+          <div class="lesson-input-area">
+            <input
+              type="text"
+              id="answerInput"
+              class="answer-input"
+              placeholder="Wpisz odpowiedź..."
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+            <button class="btn btn-primary" id="checkAnswer">Sprawdź</button>
+          </div>
+
+          <div id="feedback" class="feedback"></div>
+
+          <button
+            class="btn btn-secondary"
+            id="nextQuestion"
+            style="display: none"
+          >
+            Dalej →
+          </button>
+        </div>
+
+        <!-- Podsumowanie lekcji -->
+        <div id="lessonSummary" class="course-section" style="display: none">
+          <div class="summary-icon">🎉</div>
+          <h3>Lekcja ukończona!</h3>
+          <div class="summary-stats">
+            <div class="stat">
+              <span class="stat-value" id="summaryCorrect">0</span>
+              <span class="stat-label">Poprawne</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="summaryXP">0</span>
+              <span class="stat-label">XP</span>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="continueCourse">Kontynuuj</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ============ ALFABET I CYFRY - UNIKALNE SYMBOLE ============
+      const alphabet = {
+        a: {
+          phonetic: "a",
+          draw: (c, x, y, w, h) => {
+            // Trójkąt z kółkiem w środku
+            c.moveTo(x + w / 2, y);
+            c.lineTo(x, y + h);
+            c.lineTo(x + w, y + h);
+            c.closePath();
+            c.moveTo(x + w / 2 + h * 0.15, y + h * 0.6);
+            c.arc(x + w / 2, y + h * 0.6, h * 0.15, 0, Math.PI * 2);
+          },
+        },
+        b: {
+          phonetic: "b",
+          draw: (c, x, y, w, h) => {
+            // Dwie poziome linie z pionową po lewej i kropkami
+            c.moveTo(x, y);
+            c.lineTo(x, y + h);
+            c.moveTo(x, y + h * 0.3);
+            c.lineTo(x + w * 0.7, y + h * 0.3);
+            c.moveTo(x, y + h * 0.7);
+            c.lineTo(x + w * 0.7, y + h * 0.7);
+            c.moveTo(x + w * 0.85 + 4, y + h * 0.3);
+            c.arc(x + w * 0.85, y + h * 0.3, 4, 0, Math.PI * 2);
+            c.moveTo(x + w * 0.85 + 4, y + h * 0.7);
+            c.arc(x + w * 0.85, y + h * 0.7, 4, 0, Math.PI * 2);
+          },
+        },
+        c: {
+          phonetic: "c",
+          draw: (c, x, y, w, h) => {
+            // Spirala
+            c.arc(x + w / 2, y + h / 2, h * 0.4, 0, Math.PI * 1.5);
+            c.arc(x + w / 2, y + h / 2, h * 0.2, Math.PI * 1.5, 0, true);
+          },
+        },
+        d: {
+          phonetic: "d",
+          draw: (c, x, y, w, h) => {
+            // Romb z kropką
+            c.moveTo(x + w / 2, y);
+            c.lineTo(x + w, y + h / 2);
+            c.lineTo(x + w / 2, y + h);
+            c.lineTo(x, y + h / 2);
+            c.closePath();
+            c.moveTo(x + w / 2 + 3, y + h / 2);
+            c.arc(x + w / 2, y + h / 2, 3, 0, Math.PI * 2);
+          },
+        },
+        e: {
+          phonetic: "e",
+          draw: (c, x, y, w, h) => {
+            // Trzy poziome linie
+            c.moveTo(x, y + h * 0.15);
+            c.lineTo(x + w, y + h * 0.15);
+            c.moveTo(x + w * 0.2, y + h * 0.5);
+            c.lineTo(x + w * 0.8, y + h * 0.5);
+            c.moveTo(x, y + h * 0.85);
+            c.lineTo(x + w, y + h * 0.85);
+          },
+        },
+        f: {
+          phonetic: "f",
+          draw: (c, x, y, w, h) => {
+            // Strzałka w górę
+            c.moveTo(x + w / 2, y);
+            c.lineTo(x, y + h * 0.4);
+            c.moveTo(x + w / 2, y);
+            c.lineTo(x + w, y + h * 0.4);
+            c.moveTo(x + w / 2, y);
+            c.lineTo(x + w / 2, y + h);
+          },
+        },
+        g: {
+          phonetic: "g",
+          draw: (c, x, y, w, h) => {
+            // Haczyk/serpentyna
+            c.arc(x + w * 0.3, y + h * 0.3, h * 0.25, Math.PI, 0);
+            c.arc(x + w * 0.7, y + h * 0.7, h * 0.25, Math.PI, 0, true);
+          },
+        },
+        h: {
+          phonetic: "h",
+          draw: (c, x, y, w, h) => {
+            // Dwie pionowe z falistą poziomą
+            c.moveTo(x + w * 0.2, y);
+            c.lineTo(x + w * 0.2, y + h);
+            c.moveTo(x + w * 0.8, y);
+            c.lineTo(x + w * 0.8, y + h);
+            c.moveTo(x + w * 0.2, y + h / 2);
+            c.bezierCurveTo(
+              x + w * 0.4,
+              y + h * 0.3,
+              x + w * 0.6,
+              y + h * 0.7,
+              x + w * 0.8,
+              y + h / 2
+            );
+          },
+        },
+        i: {
+          phonetic: "i",
+          draw: (c, x, y, w, h) => {
+            // Pionowa linia z rombem na górze
+            c.moveTo(x + w / 2, y + h * 0.35);
+            c.lineTo(x + w / 2, y + h);
+            c.moveTo(x + w / 2, y + h * 0.1);
+            c.lineTo(x + w / 2 + 6, y + h * 0.2);
+            c.lineTo(x + w / 2, y + h * 0.3);
+            c.lineTo(x + w / 2 - 6, y + h * 0.2);
+            c.closePath();
+          },
+        },
+        j: {
+          phonetic: "j",
+          draw: (c, x, y, w, h) => {
+            // Hak z kółkiem
+            c.moveTo(x + w * 0.6, y + h * 0.3);
+            c.lineTo(x + w * 0.6, y + h * 0.7);
+            c.arc(x + w * 0.35, y + h * 0.7, w * 0.25, 0, Math.PI);
+            c.moveTo(x + w * 0.6 + 5, y + h * 0.15);
+            c.arc(x + w * 0.6, y + h * 0.15, 5, 0, Math.PI * 2);
+          },
+        },
+        k: {
+          phonetic: "k",
+          draw: (c, x, y, w, h) => {
+            // Gwiazda 4-ramienna
+            c.moveTo(x + w / 2, y);
+            c.lineTo(x + w / 2, y + h);
+            c.moveTo(x, y + h / 2);
+            c.lineTo(x + w, y + h / 2);
+            c.moveTo(x + w * 0.2, y + h * 0.2);
+            c.lineTo(x + w * 0.8, y + h * 0.8);
+            c.moveTo(x + w * 0.8, y + h * 0.2);
+            c.lineTo(x + w * 0.2, y + h * 0.8);
+          },
+        },
+        l: {
+          phonetic: "l",
+          draw: (c, x, y, w, h) => {
+            // Kąt z kropką
+            c.moveTo(x + w * 0.3, y);
+            c.lineTo(x + w * 0.3, y + h * 0.8);
+            c.lineTo(x + w, y + h * 0.8);
+            c.moveTo(x + w * 0.3 + 4, y + h * 0.8);
+            c.arc(x + w * 0.3, y + h * 0.8, 4, 0, Math.PI * 2);
+          },
+        },
+        m: {
+          phonetic: "m",
+          draw: (c, x, y, w, h) => {
+            // Trzy szczyty (góry)
+            c.moveTo(x, y + h);
+            c.lineTo(x + w * 0.25, y + h * 0.3);
+            c.lineTo(x + w * 0.5, y + h);
+            c.lineTo(x + w * 0.75, y + h * 0.3);
+            c.lineTo(x + w, y + h);
+          },
+        },
+        n: {
+          phonetic: "n",
+          draw: (c, x, y, w, h) => {
+            // Zygzak pionowy
+            c.moveTo(x + w * 0.2, y);
+            c.lineTo(x + w * 0.8, y + h * 0.33);
+            c.lineTo(x + w * 0.2, y + h * 0.66);
+            c.lineTo(x + w * 0.8, y + h);
+          },
+        },
+        o: {
+          phonetic: "o",
+          draw: (c, x, y, w, h) => {
+            // Podwójne kółko (oko)
+            c.arc(x + w / 2, y + h / 2, h * 0.45, 0, Math.PI * 2);
+            c.moveTo(x + w / 2 + h * 0.2, y + h / 2);
+            c.arc(x + w / 2, y + h / 2, h * 0.2, 0, Math.PI * 2);
+          },
+        },
+        p: {
+          phonetic: "p",
+          draw: (c, x, y, w, h) => {
+            // Flaga/chorągiewka
+            c.moveTo(x + w * 0.2, y);
+            c.lineTo(x + w * 0.2, y + h);
+            c.moveTo(x + w * 0.2, y + h * 0.15);
+            c.lineTo(x + w * 0.9, y + h * 0.3);
+            c.lineTo(x + w * 0.2, y + h * 0.5);
+          },
+        },
+        q: {
+          phonetic: "q",
+          draw: (c, x, y, w, h) => {
+            // Kółko z ogonem ukośnym
+            c.arc(x + w * 0.4, y + h * 0.4, h * 0.35, 0, Math.PI * 2);
+            c.moveTo(x + w * 0.6, y + h * 0.6);
+            c.lineTo(x + w, y + h);
+          },
+        },
+        r: {
+          phonetic: "r",
+          draw: (c, x, y, w, h) => {
+            // Piorun
+            c.moveTo(x + w * 0.3, y);
+            c.lineTo(x + w * 0.7, y);
+            c.lineTo(x + w * 0.4, y + h * 0.45);
+            c.lineTo(x + w * 0.8, y + h * 0.45);
+            c.lineTo(x + w * 0.3, y + h);
+          },
+        },
+        s: {
+          phonetic: "s",
+          draw: (c, x, y, w, h) => {
+            // Fala pozioma
+            c.moveTo(x, y + h * 0.3);
+            c.bezierCurveTo(
+              x + w * 0.3,
+              y,
+              x + w * 0.7,
+              y + h * 0.6,
+              x + w,
+              y + h * 0.3
+            );
+            c.moveTo(x, y + h * 0.7);
+            c.bezierCurveTo(
+              x + w * 0.3,
+              y + h * 0.4,
+              x + w * 0.7,
+              y + h,
+              x + w,
+              y + h * 0.7
+            );
+          },
+        },
+        t: {
+          phonetic: "t",
+          draw: (c, x, y, w, h) => {
+            // Krzyż z kółkami na końcach
+            c.moveTo(x + w / 2, y + h * 0.15);
+            c.lineTo(x + w / 2, y + h * 0.85);
+            c.moveTo(x + w * 0.15, y + h * 0.4);
+            c.lineTo(x + w * 0.85, y + h * 0.4);
+            c.moveTo(x + w / 2 + 4, y + h * 0.15);
+            c.arc(x + w / 2, y + h * 0.15, 4, 0, Math.PI * 2);
+            c.moveTo(x + w / 2 + 4, y + h * 0.85);
+            c.arc(x + w / 2, y + h * 0.85, 4, 0, Math.PI * 2);
+          },
+        },
+        u: {
+          phonetic: "u",
+          draw: (c, x, y, w, h) => {
+            // Podkowa/łuk z kropkami
+            c.arc(x + w / 2, y + h * 0.5, h * 0.4, 0, Math.PI);
+            c.moveTo(x + w * 0.1 + 3, y + h * 0.5);
+            c.arc(x + w * 0.1, y + h * 0.5, 3, 0, Math.PI * 2);
+            c.moveTo(x + w * 0.9 + 3, y + h * 0.5);
+            c.arc(x + w * 0.9, y + h * 0.5, 3, 0, Math.PI * 2);
+          },
+        },
+        v: {
+          phonetic: "v",
+          draw: (c, x, y, w, h) => {
+            // Strzałka w dół
+            c.moveTo(x, y + h * 0.2);
+            c.lineTo(x + w / 2, y + h * 0.8);
+            c.lineTo(x + w, y + h * 0.2);
+            c.moveTo(x + w / 2, y + h * 0.8);
+            c.lineTo(x + w / 2, y + h);
+          },
+        },
+        w: {
+          phonetic: "w",
+          draw: (c, x, y, w, h) => {
+            // Trzy doliny
+            c.moveTo(x, y + h * 0.2);
+            c.lineTo(x + w * 0.25, y + h * 0.8);
+            c.lineTo(x + w * 0.5, y + h * 0.2);
+            c.lineTo(x + w * 0.75, y + h * 0.8);
+            c.lineTo(x + w, y + h * 0.2);
+          },
+        },
+        x: {
+          phonetic: "x",
+          draw: (c, x, y, w, h) => {
+            // X z kółkiem w środku
+            c.moveTo(x, y);
+            c.lineTo(x + w, y + h);
+            c.moveTo(x + w, y);
+            c.lineTo(x, y + h);
+            c.moveTo(x + w / 2 + 6, y + h / 2);
+            c.arc(x + w / 2, y + h / 2, 6, 0, Math.PI * 2);
+          },
+        },
+        y: {
+          phonetic: "y",
+          draw: (c, x, y, w, h) => {
+            // Widły
+            c.moveTo(x, y);
+            c.lineTo(x + w / 2, y + h * 0.5);
+            c.moveTo(x + w, y);
+            c.lineTo(x + w / 2, y + h * 0.5);
+            c.lineTo(x + w / 2, y + h);
+            c.moveTo(x + w * 0.3, y + h * 0.7);
+            c.lineTo(x + w * 0.7, y + h * 0.7);
+          },
+        },
+        z: {
+          phonetic: "z",
+          draw: (c, x, y, w, h) => {
+            // Zygzak z kropkami
+            c.moveTo(x, y + h * 0.2);
+            c.lineTo(x + w, y + h * 0.2);
+            c.lineTo(x, y + h * 0.8);
+            c.lineTo(x + w, y + h * 0.8);
+            c.moveTo(x + 4, y + h * 0.2);
+            c.arc(x, y + h * 0.2, 4, 0, Math.PI * 2);
+            c.moveTo(x + w + 4, y + h * 0.8);
+            c.arc(x + w, y + h * 0.8, 4, 0, Math.PI * 2);
+          },
+        },
+      };
+
+      const digits = {
+        0: {
+          phonetic: "nul",
+          draw: (c, x, y, w, h) => {
+            // Puste kółko z kropką w środku
+            c.arc(x + w / 2, y + h / 2, h * 0.4, 0, Math.PI * 2);
+            c.moveTo(x + w / 2 + 3, y + h / 2);
+            c.arc(x + w / 2, y + h / 2, 3, 0, Math.PI * 2);
+          },
+        },
+        1: {
+          phonetic: "en",
+          draw: (c, x, y, w, h) => {
+            // Pojedyncza pionowa kreska z kropką na górze
+            c.moveTo(x + w / 2, y + h * 0.25);
+            c.lineTo(x + w / 2, y + h);
+            c.moveTo(x + w / 2 + 4, y + h * 0.12);
+            c.arc(x + w / 2, y + h * 0.12, 4, 0, Math.PI * 2);
+          },
+        },
+        2: {
+          phonetic: "tva",
+          draw: (c, x, y, w, h) => {
+            // Dwie poziome kreski
+            c.moveTo(x + w * 0.15, y + h * 0.3);
+            c.lineTo(x + w * 0.85, y + h * 0.3);
+            c.moveTo(x + w * 0.15, y + h * 0.7);
+            c.lineTo(x + w * 0.85, y + h * 0.7);
+          },
+        },
+        3: {
+          phonetic: "tri",
+          draw: (c, x, y, w, h) => {
+            // Trzy poziome kreski
+            c.moveTo(x + w * 0.2, y + h * 0.2);
+            c.lineTo(x + w * 0.8, y + h * 0.2);
+            c.moveTo(x + w * 0.2, y + h * 0.5);
+            c.lineTo(x + w * 0.8, y + h * 0.5);
+            c.moveTo(x + w * 0.2, y + h * 0.8);
+            c.lineTo(x + w * 0.8, y + h * 0.8);
+          },
+        },
+        4: {
+          phonetic: "fir",
+          draw: (c, x, y, w, h) => {
+            // Kwadrat
+            c.moveTo(x + w * 0.2, y + h * 0.2);
+            c.lineTo(x + w * 0.8, y + h * 0.2);
+            c.lineTo(x + w * 0.8, y + h * 0.8);
+            c.lineTo(x + w * 0.2, y + h * 0.8);
+            c.closePath();
+          },
+        },
+        5: {
+          phonetic: "fem",
+          draw: (c, x, y, w, h) => {
+            // Pentagon (5 boków)
+            const cx = x + w / 2,
+              cy = y + h / 2,
+              r = h * 0.4;
+            for (let i = 0; i < 5; i++) {
+              const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+              const px = cx + r * Math.cos(angle);
+              const py = cy + r * Math.sin(angle);
+              if (i === 0) c.moveTo(px, py);
+              else c.lineTo(px, py);
+            }
+            c.closePath();
+          },
+        },
+        6: {
+          phonetic: "sek",
+          draw: (c, x, y, w, h) => {
+            // Sześciokąt
+            const cx = x + w / 2,
+              cy = y + h / 2,
+              r = h * 0.4;
+            for (let i = 0; i < 6; i++) {
+              const angle = (i * 2 * Math.PI) / 6 - Math.PI / 2;
+              const px = cx + r * Math.cos(angle);
+              const py = cy + r * Math.sin(angle);
+              if (i === 0) c.moveTo(px, py);
+              else c.lineTo(px, py);
+            }
+            c.closePath();
+          },
+        },
+        7: {
+          phonetic: "sju",
+          draw: (c, x, y, w, h) => {
+            // Siedem kropek (jak na kostce)
+            const dots = [
+              [0.5, 0.15],
+              [0.25, 0.35],
+              [0.75, 0.35],
+              [0.5, 0.5],
+              [0.25, 0.65],
+              [0.75, 0.65],
+              [0.5, 0.85],
+            ];
+            dots.forEach(([dx, dy]) => {
+              c.moveTo(x + w * dx + 3, y + h * dy);
+              c.arc(x + w * dx, y + h * dy, 3, 0, Math.PI * 2);
+            });
+          },
+        },
+        8: {
+          phonetic: "ota",
+          draw: (c, x, y, w, h) => {
+            // Ósemka pozioma (nieskończoność)
+            c.moveTo(x + w * 0.5, y + h * 0.5);
+            c.bezierCurveTo(
+              x + w * 0.5,
+              y + h * 0.2,
+              x + w * 0.1,
+              y + h * 0.2,
+              x + w * 0.1,
+              y + h * 0.5
+            );
+            c.bezierCurveTo(
+              x + w * 0.1,
+              y + h * 0.8,
+              x + w * 0.5,
+              y + h * 0.8,
+              x + w * 0.5,
+              y + h * 0.5
+            );
+            c.bezierCurveTo(
+              x + w * 0.5,
+              y + h * 0.2,
+              x + w * 0.9,
+              y + h * 0.2,
+              x + w * 0.9,
+              y + h * 0.5
+            );
+            c.bezierCurveTo(
+              x + w * 0.9,
+              y + h * 0.8,
+              x + w * 0.5,
+              y + h * 0.8,
+              x + w * 0.5,
+              y + h * 0.5
+            );
+          },
+        },
+        9: {
+          phonetic: "nio",
+          draw: (c, x, y, w, h) => {
+            // Dziewięć kresek (3x3 grid)
+            for (let i = 0; i < 3; i++) {
+              c.moveTo(x + w * 0.2, y + h * (0.2 + i * 0.3));
+              c.lineTo(x + w * 0.8, y + h * (0.2 + i * 0.3));
+            }
+            for (let i = 0; i < 3; i++) {
+              c.moveTo(x + w * (0.2 + i * 0.3), y + h * 0.2);
+              c.lineTo(x + w * (0.2 + i * 0.3), y + h * 0.8);
+            }
+          },
+        },
+      };
+
+      // ============ IMIONA ============
+      const commonNames = [
+        "jan",
+        "adam",
+        "piotr",
+        "paweł",
+        "tomasz",
+        "krzysztof",
+        "andrzej",
+        "michał",
+        "marcin",
+        "marek",
+        "wojciech",
+        "wojtek",
+        "tomek",
+        "bartek",
+        "kuba",
+        "maciek",
+        "grzesiek",
+        "darek",
+        "rafał",
+        "przemek",
+        "anna",
+        "maria",
+        "katarzyna",
+        "kasia",
+        "małgorzata",
+        "gosia",
+        "agnieszka",
+        "ania",
+        "ola",
+        "ela",
+        "magdalena",
+        "magda",
+        "monika",
+        "joanna",
+        "asia",
+        "basia",
+        "zosia",
+        "majka",
+        "julia",
+        "maja",
+        "john",
+        "james",
+        "michael",
+        "david",
+        "chris",
+        "daniel",
+        "matthew",
+        "mary",
+        "jennifer",
+        "elizabeth",
+        "helena",
+        "helenka",
+        "helcia",
+        "hania",
+        "haneczka",
+        "halina",
+        "halinka",
+        "lenka",
+        "lena",
+        "lenia",
+        "marlena",
+        "magdalena",
+      ];
+
+      // ============ SŁOWNIK FALLBACK ============
+      const fallbackDict = {
+        // Wulgaryzmy
+        kurwa: "fuck",
+        kurde: "damn",
+        cholera: "damn",
+        dupa: "ass",
+        gówno: "shit",
+        chuj: "dick",
+        debil: "idiot",
+        idiota: "idiot",
+        suka: "bitch",
+        // Liczby
+        jeden: "1",
+        dwa: "2",
+        trzy: "3",
+        cztery: "4",
+        pięć: "5",
+        sześć: "6",
+        siedem: "7",
+        osiem: "8",
+        dziewięć: "9",
+        dziesięć: "10",
+        sto: "100",
+        dwieście: "200",
+        trzysta: "300",
+        tysiąc: "1000",
+        // Podstawowe słowa
+        cześć: "hi",
+        hej: "hey",
+        hejka: "hey",
+        siema: "hi",
+        witaj: "hello",
+        tak: "yes",
+        nie: "no",
+        jasne: "sure",
+        okej: "okay",
+        ok: "ok",
+        że: "that",
+        ze: "that",
+        i: "and",
+        a: "and",
+        ale: "but",
+        lub: "or",
+        jest: "is",
+        są: "are",
+        być: "be",
+        mieć: "have",
+        ma: "has",
+        ja: "I",
+        ty: "you",
+        on: "he",
+        ona: "she",
+        ono: "it",
+        my: "we",
+        wy: "you",
+        oni: "they",
+        mój: "my",
+        twój: "your",
+        jego: "his",
+        jej: "her",
+        nasz: "our",
+        co: "what",
+        kto: "who",
+        gdzie: "where",
+        kiedy: "when",
+        jak: "how",
+        dlaczego: "why",
+        tu: "here",
+        tam: "there",
+        teraz: "now",
+        potem: "later",
+        zawsze: "always",
+        nigdy: "never",
+        dobry: "good",
+        zły: "bad",
+        duży: "big",
+        mały: "small",
+        nowy: "new",
+        stary: "old",
+        dzień: "day",
+        noc: "night",
+        rano: "morning",
+        wieczór: "evening",
+        dom: "home",
+        praca: "work",
+        szkoła: "school",
+        miasto: "city",
+        człowiek: "man",
+        kobieta: "woman",
+        dziecko: "child",
+        przyjaciel: "friend",
+        miłość: "love",
+        życie: "life",
+        czas: "time",
+        świat: "world",
+        jeść: "eat",
+        pić: "drink",
+        spać: "sleep",
+        iść: "go",
+        robić: "do",
+        wiedzieć: "know",
+        myśleć: "think",
+        chcieć: "want",
+        móc: "can",
+        musieć: "must",
+        bardzo: "very",
+        tylko: "only",
+        też: "also",
+        jeszcze: "still",
+        już: "already",
+        proszę: "please",
+        dziękuję: "thanks",
+        przepraszam: "sorry",
+        kocham: "love",
+        lubię: "like",
+        nienawidzę: "hate",
+        ładny: "pretty",
+        brzydki: "ugly",
+        fajny: "cool",
+        super: "super",
+        świetny: "great",
+        jestem: "am",
+        jesteś: "are",
+        jesteśmy: "are",
+        jesteście: "are",
+        mam: "have",
+        masz: "have",
+        mamy: "have",
+        macie: "have",
+        idę: "go",
+        idziesz: "go",
+        idzie: "goes",
+        idziemy: "go",
+        mogę: "can",
+        możesz: "can",
+        może: "can",
+        możemy: "can",
+        chcę: "want",
+        chcesz: "want",
+        chce: "wants",
+        chcemy: "want",
+        wiem: "know",
+        wiesz: "know",
+        wie: "knows",
+        wiemy: "know",
+        dziś: "today",
+        wczoraj: "yesterday",
+        jutro: "tomorrow",
+        lat: "years",
+        lata: "years",
+        rok: "year",
+        miesiąc: "month",
+        tydzień: "week",
+        godzina: "hour",
+        minuta: "minute",
+        pieniądze: "money",
+        auto: "car",
+        samochód: "car",
+        telefon: "phone",
+        komputer: "computer",
+        internet: "internet",
+        gra: "game",
+        film: "movie",
+        muzyka: "music",
+        jedzenie: "food",
+        woda: "water",
+        piwo: "beer",
+        kawa: "coffee",
+        herbata: "tea",
+        spoko: "cool",
+        git: "cool",
+        zajebiście: "awesome",
+        zajebisty: "awesome",
+        ziom: "bro",
+        ziomek: "bro",
+        koleś: "dude",
+        laska: "chick",
+        facet: "guy",
+        elo: "yo",
+        nara: "bye",
+        pa: "bye",
+        do: "to",
+        na: "on",
+        w: "in",
+        z: "with",
+        od: "from",
+        ten: "this",
+        ta: "this",
+        to: "this",
+        tamten: "that",
+        każdy: "every",
+        wszystko: "everything",
+        nic: "nothing",
+        coś: "something",
+        ktoś: "someone",
+        nikt: "nobody",
+        // Piosenka 100 lat
+        niech: "may",
+        żyje: "live",
+        nam: "us",
+        żyją: "live",
+      };
+
+      // ============ STAN ============
+      let isReversed = false;
+
+      // ============ RYSOWANIE SYMBOLI ============
+      function getSymbolSize() {
+        const width = window.innerWidth;
+        if (width < 400) return 20;
+        if (width < 600) return 24;
+        return 28;
+      }
+
+      function drawSymbol(char, size) {
+        size = size || getSymbolSize();
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        ctx.strokeStyle = "#00d4ff";
+        ctx.fillStyle = "#00d4ff";
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        const lower = char.toLowerCase();
+        const isUpper = char !== lower;
+        const symbol = alphabet[lower] || digits[char];
+
+        if (symbol) {
+          const pad = 2;
+          const w = size - pad * 2;
+          const h = size * 0.75;
+          const yPos = isUpper ? size * 0.2 : pad;
+
+          ctx.beginPath();
+          symbol.draw(ctx, pad, yPos, w, h);
+          ctx.stroke();
+        }
+
+        return canvas;
+      }
+
+      function renderSymbols(text) {
+        const container = document.getElementById("symbolsContainer");
+        container.innerHTML = "";
+
+        const size = getSymbolSize();
+        const words = text.split(/(\s+)/);
+
+        words.forEach((word) => {
+          if (/^\s+$/.test(word)) {
+            const space = document.createElement("div");
+            space.style.width = size * 0.3 + "px";
+            container.appendChild(space);
+            return;
+          }
+
+          const wordDiv = document.createElement("div");
+          wordDiv.className = "word-symbols";
+
+          for (let char of word) {
+            if (alphabet[char.toLowerCase()] || digits[char]) {
+              const canvas = drawSymbol(char, size);
+              wordDiv.appendChild(canvas);
+            }
+          }
+
+          if (wordDiv.children.length > 0) {
+            container.appendChild(wordDiv);
+          }
+        });
+      }
+
+      // ============ FONETYKA LICZB ============
+      const phoneticNumbers = {
+        nul: 0,
+        en: 1,
+        tva: 2,
+        tri: 3,
+        fir: 4,
+        fem: 5,
+        sek: 6,
+        sju: 7,
+        ota: 8,
+        nio: 9,
+        cen: 10,
+        elv: 11,
+        tolv: 12,
+        tret: 13,
+        fort: 14,
+        femt: 15,
+        sekt: 16,
+        sjut: 17,
+        otot: 18,
+        niot: 19,
+        tvati: 20,
+        triti: 30,
+        firti: 40,
+        femti: 50,
+        sekti: 60,
+        sjuti: 70,
+        otati: 80,
+        nioti: 90,
+      };
+
+      const ones = [
+        "nul",
+        "en",
+        "tva",
+        "tri",
+        "fir",
+        "fem",
+        "sek",
+        "sju",
+        "ota",
+        "nio",
+      ];
+      const teens = [
+        "cen",
+        "elv",
+        "tolv",
+        "tret",
+        "fort",
+        "femt",
+        "sekt",
+        "sjut",
+        "otot",
+        "niot",
+      ];
+      const tens = [
+        "",
+        "",
+        "tvati",
+        "triti",
+        "firti",
+        "femti",
+        "sekti",
+        "sjuti",
+        "otati",
+        "nioti",
+      ];
+
+      // Nazwy rzędów w Einpanding (odwrócone)
+      const orderNames = {
+        thousand: "dnesut", // tusend odwrócone
+        hundred: "ardnuh", // hundra odwrócone
+        million: "nojlim", // miljon odwrócone
+        billion: "draljim", // miljard odwrócone
+      };
+
+      // Skrócona fonetyka do wyświetlania (niższe rzędy jako pierwsza litera)
+      function getNumberPhonetic(numStr) {
+        const num = parseInt(numStr, 10);
+        if (isNaN(num)) return numStr;
+        if (num === 0) return "nul";
+
+        let parts = [];
+        let hasHigherOrder = false;
+
+        // Miliardy
+        if (num >= 1000000000) {
+          const b = Math.floor(num / 1000000000);
+          parts.push(ones[b] + "'" + orderNames.billion);
+          hasHigherOrder = true;
+        }
+
+        // Miliony
+        const m = Math.floor((num % 1000000000) / 1000000);
+        if (m > 0) {
+          if (hasHigherOrder) {
+            parts.push(ones[m].charAt(0) + "'n");
+          } else {
+            parts.push(ones[m] + "'" + orderNames.million);
+            hasHigherOrder = true;
+          }
+        }
+
+        // Tysiące
+        const t = Math.floor((num % 1000000) / 1000);
+        if (t > 0) {
+          if (hasHigherOrder) {
+            parts.push(ones[t].charAt(0) + "'d");
+          } else {
+            parts.push(ones[t] + "'" + orderNames.thousand);
+            hasHigherOrder = true;
+          }
+        }
+
+        // Setki
+        const h = Math.floor((num % 1000) / 100);
+        if (h > 0) {
+          if (hasHigherOrder) {
+            parts.push(ones[h].charAt(0) + "'a");
+          } else {
+            parts.push(ones[h] + "'" + orderNames.hundred);
+            hasHigherOrder = true;
+          }
+        }
+
+        // Dziesiątki i jedności
+        const rest = num % 100;
+        if (rest > 0) {
+          if (rest < 10) {
+            if (hasHigherOrder) {
+              parts.push(ones[rest].charAt(0));
+            } else {
+              parts.push(ones[rest]);
+            }
+          } else if (rest < 20) {
+            if (hasHigherOrder) {
+              parts.push(teens[rest - 10].charAt(0));
+            } else {
+              parts.push(teens[rest - 10]);
+            }
+          } else {
+            const tensDigit = Math.floor(rest / 10);
+            const onesDigit = rest % 10;
+            if (hasHigherOrder) {
+              let shortPart = tens[tensDigit].charAt(0);
+              if (onesDigit > 0) shortPart += "'" + ones[onesDigit].charAt(0);
+              parts.push(shortPart);
+            } else {
+              let fullPart = tens[tensDigit];
+              if (onesDigit > 0) fullPart += " " + ones[onesDigit];
+              parts.push(fullPart);
+            }
+          }
+        }
+
+        return parts.join("'");
+      }
+
+      // Pełna fonetyka do czytania na głos (TTS)
+      function getNumberPhoneticFull(numStr) {
+        const num = parseInt(numStr, 10);
+        if (isNaN(num)) return numStr;
+        if (num === 0) return "nul";
+
+        let parts = [];
+
+        if (num >= 1000000000) {
+          const b = Math.floor(num / 1000000000);
+          parts.push(ones[b] + " " + orderNames.billion);
+        }
+
+        const m = Math.floor((num % 1000000000) / 1000000);
+        if (m > 0) parts.push(ones[m] + " " + orderNames.million);
+
+        const t = Math.floor((num % 1000000) / 1000);
+        if (t > 0) parts.push(ones[t] + " " + orderNames.thousand);
+
+        const h = Math.floor((num % 1000) / 100);
+        if (h > 0) parts.push(ones[h] + " " + orderNames.hundred);
+
+        const rest = num % 100;
+        if (rest > 0) {
+          if (rest < 10) {
+            parts.push(ones[rest]);
+          } else if (rest < 20) {
+            parts.push(teens[rest - 10]);
+          } else {
+            const tensDigit = Math.floor(rest / 10);
+            const onesDigit = rest % 10;
+            parts.push(tens[tensDigit]);
+            if (onesDigit > 0) parts.push(ones[onesDigit]);
+          }
+        }
+
+        return parts.join(" ");
+      }
+
+      // ============ TŁUMACZENIE ============
+      function isPersonName(word) {
+        return commonNames.includes(word.toLowerCase());
+      }
+
+      async function translateWithAI(text) {
+        try {
+          const response = await fetch(
+            "https://api.anthropic.com/v1/messages",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "anthropic-dangerous-direct-browser-access": "true",
+              },
+              body: JSON.stringify({
+                model: "claude-sonnet-4-20250514",
+                max_tokens: 500,
+                messages: [
+                  {
+                    role: "user",
+                    content: `Translate Polish to English. Return ONLY plain English words, no slashes, no alternatives, no explanations. Keep names unchanged. Example: "cześć jak się masz" = "hi how are you"
+
+Translate: ${text}`,
+                  },
+                ],
+              }),
+            }
+          );
+
+          const data = await response.json();
+
+          if (data.content && data.content[0] && data.content[0].text) {
+            let result = data.content[0].text.trim();
+            // Usuń ukośniki i alternatywy
+            result = result.replace(/\s*\/\s*\w+/g, "");
+            return result;
+          }
+        } catch (e) {
+          console.log("AI error:", e);
+        }
+        return null;
+      }
+
+      function translateLocal(text) {
+        const polish = {
+          ą: "a",
+          ć: "c",
+          ę: "e",
+          ł: "l",
+          ń: "n",
+          ó: "o",
+          ś: "s",
+          ź: "z",
+          ż: "z",
+        };
+        const tokens =
+          text.match(/[\w\dąćęłńóśźżĄĆĘŁŃÓŚŹŻ]+|[^\w\s]+|\s+/gi) || [];
+        return tokens
+          .map((t) => {
+            const lower = t.toLowerCase();
+            let word = fallbackDict[lower] || t;
+            return word
+              .split("")
+              .map((c) => polish[c.toLowerCase()] || c)
+              .join("");
+          })
+          .join("");
+      }
+
+      // Sufiksy dla liczby mnogiej (końcówka -s, -es, -ies)
+      const pluralSuffixes = {
+        ies: "olt",
+        es: "iro",
+        s: "ein",
+      };
+
+      // Funkcja do podziału na sylaby (uproszczona)
+      function splitSyllables(word) {
+        const vowels = "aeiouyAEIOUY";
+        let syllables = [];
+        let current = "";
+        let vowelCount = 0;
+
+        for (let i = 0; i < word.length; i++) {
+          current += word[i];
+          if (vowels.includes(word[i])) {
+            vowelCount++;
+            // Jeśli następna litera to spółgłoska i potem samogłoska, tnij przed spółgłoską
+            if (
+              i + 2 < word.length &&
+              !vowels.includes(word[i + 1]) &&
+              vowels.includes(word[i + 2])
+            ) {
+              syllables.push(current);
+              current = "";
+            }
+          }
+        }
+        if (current) syllables.push(current);
+
+        // Jeśli mamy tylko 1 sylabę ale 2 samogłoski, spróbuj podzielić inaczej
+        if (syllables.length === 1 && vowelCount === 2) {
+          let mid = Math.ceil(word.length / 2);
+          syllables = [word.slice(0, mid), word.slice(mid)];
+        }
+
+        return syllables;
+      }
+
+      function applyEinpandingRules(text) {
+        const tokens = text.match(/[\w\d']+|[^\w\d\s']+|\s+/gi) || [];
+        let result = [];
+
+        for (let token of tokens) {
+          if (/^[\s]+$/.test(token)) {
+            result.push(token);
+            continue;
+          }
+
+          // Znaki interpunkcyjne zostają
+          if (/^[.,!?;:]+$/.test(token)) {
+            result.push(token);
+            continue;
+          }
+
+          // Liczby zostają
+          if (/^\d+$/.test(token)) {
+            result.push(token);
+            continue;
+          }
+
+          // Imiona nie są odwracane
+          if (isPersonName(token)) {
+            result.push(token);
+            continue;
+          }
+
+          // Zachowaj apostrof w słowie
+          if (token.includes("'")) {
+            const parts = token.split("'");
+            const mainWord = parts[0].split("").reverse().join("");
+            const suffix = parts[1]
+              ? parts[1].split("").reverse().join("")
+              : "";
+            result.push(mainWord + "'" + suffix);
+            continue;
+          }
+
+          let processed = token;
+          const syllables = splitSyllables(token);
+
+          // Dwusylabowe słowa - zamień sylaby
+          if (syllables.length === 2) {
+            processed = syllables[1] + syllables[0];
+          } else {
+            // Inne słowa - odwróć
+            processed = token.split("").reverse().join("");
+          }
+
+          const lower = token.toLowerCase();
+
+          // Tylko liczba mnoga dostaje sufiks
+          const notPlural = [
+            "is",
+            "was",
+            "has",
+            "this",
+            "yes",
+            "us",
+            "bus",
+            "plus",
+            "thus",
+            "his",
+            "its",
+          ];
+
+          if (!notPlural.includes(lower)) {
+            if (lower.endsWith("ies") && lower.length > 4) {
+              processed += "olt";
+            } else if (lower.endsWith("es") && lower.length > 3) {
+              processed += "iro";
+            } else if (lower.endsWith("s") && lower.length > 2) {
+              processed += "ein";
+            }
+          }
+
+          result.push(processed);
+        }
+
+        return result.join("");
+      }
+
+      // Sufiksy do usunięcia
+      const allSuffixes = ["olt", "iro", "ein"];
+
+      function fromEinpanding(text) {
+        if (text.includes("'tusend") || text.includes("'hundra")) {
+          let total = 0;
+          const parts = text.toLowerCase().split(/\s+/);
+          for (let part of parts) {
+            if (part.includes("'tusend")) {
+              const num = part.replace("'tusend", "");
+              total += (phoneticNumbers[num] || 1) * 1000;
+            } else if (part.includes("'hundra")) {
+              const num = part.replace("'hundra", "");
+              total += (phoneticNumbers[num] || 1) * 100;
+            } else if (phoneticNumbers[part] !== undefined) {
+              total += phoneticNumbers[part];
+            }
+          }
+          if (total > 0) return total.toString();
+        }
+
+        const tokens = text.match(/[\w\d']+|[^\w\d\s']+|\s+/gi) || [];
+        return tokens
+          .map((token) => {
+            if (/^[\s.,!?;:]+$/.test(token)) return token;
+            if (/^\d+$/.test(token)) return token;
+            if (phoneticNumbers[token.toLowerCase()] !== undefined) {
+              return phoneticNumbers[token.toLowerCase()].toString();
+            }
+
+            // Obsłuż apostrof
+            if (
+              token.includes("'") &&
+              !token.includes("'tusend") &&
+              !token.includes("'hundra")
+            ) {
+              const parts = token.split("'");
+              const mainWord = parts[0].split("").reverse().join("");
+              const suffix = parts[1]
+                ? parts[1].split("").reverse().join("")
+                : "";
+              return mainWord + "'" + suffix;
+            }
+
+            let word = token;
+            // Usuń sufiksy Einpanding
+            for (let suffix of allSuffixes) {
+              if (word.toLowerCase().endsWith(suffix)) {
+                word = word.slice(0, -suffix.length);
+                break;
+              }
+            }
+
+            if (isPersonName(word)) return word;
+            return word.split("").reverse().join("");
+          })
+          .join("");
+      }
+
+      async function translate() {
+        const input = document.getElementById("inputText").value.trim();
+        if (!input) return;
+
+        const loading = document.getElementById("loading");
+        const outputText = document.getElementById("outputText");
+        const symbolsContainer = document.getElementById("symbolsContainer");
+        const phonetic = document.getElementById("phonetic");
+
+        loading.textContent = "Tłumaczę...";
+        loading.classList.add("visible");
+        outputText.textContent = "";
+        symbolsContainer.innerHTML = "";
+        phonetic.textContent = "";
+
+        if (isReversed) {
+          // Einpanding → Polski/English
+          const result = fromEinpanding(input);
+          outputText.textContent = result;
+          outputText.style.display = "block";
+          symbolsContainer.style.display = "none";
+          phonetic.textContent = "";
+        } else {
+          // Polski/English → Einpanding
+          let english = await translateWithAI(input);
+          if (!english) english = translateLocal(input);
+
+          const einpanding = applyEinpandingRules(english);
+
+          // Pokaż symbole
+          outputText.style.display = "none";
+          symbolsContainer.style.display = "flex";
+          renderSymbols(einpanding);
+
+          // Fonetyka (skrócona do wyświetlenia)
+          const words = einpanding.split(/\s+/);
+          const phoneticText = words
+            .map((w) =>
+              /^\d+$/.test(w) ? getNumberPhonetic(w) : w.toLowerCase()
+            )
+            .join(" ");
+          phonetic.textContent = phoneticText;
+
+          // Pełna fonetyka dla TTS
+          const phoneticFull = words
+            .map((w) =>
+              /^\d+$/.test(w) ? getNumberPhoneticFull(w) : w.toLowerCase()
+            )
+            .join(" ");
+          phonetic.dataset.full = phoneticFull;
+
+          // Zapisz do social media
+          lastTranslation = phoneticText;
+          updateSocialButtons();
+        }
+
+        loading.classList.remove("visible");
+      }
+
+      // ============ ODSŁUCHAJ ============
+      function speak() {
+        const phonetic = document.getElementById("phonetic");
+        const text = phonetic.dataset.full || phonetic.textContent;
+        if (!text || text.trim() === "") {
+          alert("Najpierw przetłumacz tekst");
+          return;
+        }
+
+        if (!("speechSynthesis" in window)) {
+          alert("Przeglądarka nie obsługuje syntezatora mowy");
+          return;
+        }
+
+        // Zatrzymaj poprzednie
+        window.speechSynthesis.cancel();
+
+        // Poczekaj chwilę i mów
+        setTimeout(() => {
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = "de-DE";
+          u.rate = 0.8;
+          u.volume = 1;
+
+          // Znajdź niemiecki głos
+          const voices = window.speechSynthesis.getVoices();
+          const germanVoice = voices.find((v) => v.lang.startsWith("de"));
+          if (germanVoice) {
+            u.voice = germanVoice;
+          }
+
+          window.speechSynthesis.speak(u);
+        }, 100);
+      }
+
+      // ============ UI ============
+      function updateDirection() {
+        const labelFrom = document.getElementById("labelFrom");
+        const labelTo = document.getElementById("labelTo");
+        const inputHeader = document.getElementById("inputHeader");
+        const outputHeader = document.getElementById("outputHeader");
+
+        if (isReversed) {
+          labelFrom.classList.remove("active");
+          labelTo.classList.add("active");
+          inputHeader.textContent = "Einpanding";
+          outputHeader.textContent = "Polski / English";
+        } else {
+          labelFrom.classList.add("active");
+          labelTo.classList.remove("active");
+          inputHeader.textContent = "Polski / English";
+          outputHeader.textContent = "Einpanding";
+        }
+
+        document.getElementById("inputText").value = "";
+        document.getElementById("outputText").textContent = "";
+        document.getElementById("symbolsContainer").innerHTML = "";
+        document.getElementById("phonetic").textContent = "";
+      }
+
+      function renderAlphabetGrid() {
+        const grid = document.getElementById("alphabetGrid");
+        grid.innerHTML = "";
+
+        for (let char in alphabet) {
+          const card = document.createElement("div");
+          card.className = "letter-card";
+          card.innerHTML = `
+            <div class="letter-latin">${char.toUpperCase()}</div>
+            <div class="letter-symbol"></div>
+            <div class="letter-phonetic">${alphabet[char].phonetic}</div>
+        `;
+          const canvas = drawSymbol(char, 35);
+          card.querySelector(".letter-symbol").appendChild(canvas);
+          grid.appendChild(card);
+        }
+
+        for (let d in digits) {
+          const card = document.createElement("div");
+          card.className = "letter-card";
+          card.innerHTML = `
+            <div class="letter-latin" style="color:#ff6b9d">${d}</div>
+            <div class="letter-symbol"></div>
+            <div class="letter-phonetic">${digits[d].phonetic}</div>
+        `;
+          const canvas = drawSymbol(d, 35);
+          canvas.style.filter = "hue-rotate(300deg)";
+          card.querySelector(".letter-symbol").appendChild(canvas);
+          grid.appendChild(card);
+        }
+      }
+
+      // ============ EVENTY ============
+      document.getElementById("swapBtn").addEventListener("click", () => {
+        isReversed = !isReversed;
+        updateDirection();
+      });
+
+      document
+        .getElementById("translateBtn")
+        .addEventListener("click", translate);
+
+      // Speak button - multiple event types for mobile
+      const speakBtn = document.getElementById("speakBtn");
+      speakBtn.onclick = speak;
+      speakBtn.addEventListener(
+        "touchstart",
+        function (e) {
+          e.preventDefault();
+          speak();
+        },
+        { passive: false }
+      );
+
+      document
+        .getElementById("alphabetToggle")
+        .addEventListener("click", function () {
+          const grid = document.getElementById("alphabetGrid");
+          const isOpen = grid.classList.toggle("open");
+          this.textContent = isOpen
+            ? "Ukryj alfabet i cyfry"
+            : "Pokaż alfabet i cyfry";
+        });
+
+      // ============ SOCIAL MEDIA ============
+      let lastTranslation = "";
+
+      function updateSocialButtons() {
+        const socialActions = document.getElementById("socialActions");
+        if (lastTranslation) {
+          socialActions.style.display = "block";
+        } else {
+          socialActions.style.display = "none";
+        }
+      }
+
+      document.getElementById("copyBtn").addEventListener("click", function () {
+        const phonetic = document.getElementById("phonetic").textContent;
+        if (phonetic) {
+          navigator.clipboard.writeText(phonetic).then(() => {
+            this.textContent = "✓ Skopiowano!";
+            setTimeout(() => {
+              this.textContent = "📋 Kopiuj";
+            }, 1500);
+          });
+        }
+      });
+
+      document
+        .getElementById("shareTwitter")
+        .addEventListener("click", function () {
+          const text = encodeURIComponent(lastTranslation + " 🔮 #Einpanding");
+          window.open(
+            "https://twitter.com/intent/tweet?text=" + text,
+            "_blank"
+          );
+        });
+
+      document
+        .getElementById("shareFacebook")
+        .addEventListener("click", function () {
+          const text = encodeURIComponent(lastTranslation);
+          window.open(
+            "https://www.facebook.com/sharer/sharer.php?quote=" + text,
+            "_blank"
+          );
+        });
+
+      document
+        .getElementById("shareWhatsapp")
+        .addEventListener("click", function () {
+          const text = encodeURIComponent(lastTranslation + " 🔮");
+          window.open("https://wa.me/?text=" + text, "_blank");
+        });
+
+      document
+        .getElementById("shareTelegram")
+        .addEventListener("click", function () {
+          const text = encodeURIComponent(lastTranslation + " 🔮");
+          window.open("https://t.me/share/url?text=" + text, "_blank");
+        });
+
+      renderAlphabetGrid();
+
+      // Załaduj głosy TTS
+      if ("speechSynthesis" in window) {
+        speechSynthesis.getVoices();
+        speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+      }
+
+      // ============ KURS EINPANDING ============
+      const courseData = {
+        // Poziom 1: Alfabet
+        1: {
+          name: "Alfabet",
+          lessons: [
+            {
+              type: "symbol-to-letter",
+              items: ["a", "m", "d", "r", "s", "k", "o", "b", "t", "e"],
+              shuffle: true,
+            },
+            {
+              type: "letter-to-symbol",
+              items: ["h", "l", "n", "p", "c", "f", "g", "i", "j", "u"],
+              shuffle: true,
+            },
+            {
+              type: "symbol-to-letter",
+              items: ["w", "y", "z", "v", "x", "q", "a", "e", "i", "o"],
+              shuffle: true,
+            },
+            {
+              type: "mixed-alphabet",
+              items: ["b", "k", "m", "r", "t", "n", "s", "l", "p", "d"],
+              shuffle: true,
+            },
+            {
+              type: "symbol-to-letter",
+              items: ["0", "5", "3", "8", "1", "7", "2", "9", "4", "6"],
+              shuffle: true,
+            },
+            {
+              type: "number-phonetic",
+              items: ["3", "7", "1", "9", "5", "2", "8", "4", "6", "0"],
+              shuffle: true,
+            },
+            {
+              type: "mixed-alphabet",
+              items: ["a", "1", "b", "2", "c", "3", "d", "4", "e", "5"],
+              shuffle: true,
+            },
+            {
+              type: "mixed-all",
+              items: ["f", "6", "g", "7", "h", "8", "i", "9", "j", "0"],
+              shuffle: true,
+            },
+          ],
+        },
+        // Poziom 2: Słowa (polski → einpanding)
+        2: {
+          name: "Słowa",
+          lessons: [
+            {
+              type: "word-to-einpanding",
+              items: [
+                { pl: "cześć", en: "hi", ein: "ih" },
+                { pl: "hej", en: "hey", ein: "yeh" },
+                { pl: "tak", en: "yes", ein: "sey" },
+                { pl: "nie", en: "no", ein: "on" },
+                { pl: "dobry", en: "good", ein: "doog" },
+                { pl: "zły", en: "bad", ein: "dab" },
+                { pl: "duży", en: "big", ein: "gib" },
+                { pl: "mały", en: "small", ein: "llams" },
+                { pl: "nowy", en: "new", ein: "wen" },
+                { pl: "stary", en: "old", ein: "dlo" },
+              ],
+            },
+            {
+              type: "einpanding-to-word",
+              items: [
+                { pl: "cześć", en: "hi", ein: "ih" },
+                { pl: "hej", en: "hey", ein: "yeh" },
+                { pl: "tak", en: "yes", ein: "sey" },
+                { pl: "nie", en: "no", ein: "on" },
+                { pl: "dobry", en: "good", ein: "doog" },
+                { pl: "zły", en: "bad", ein: "dab" },
+                { pl: "duży", en: "big", ein: "gib" },
+                { pl: "mały", en: "small", ein: "llams" },
+                { pl: "nowy", en: "new", ein: "wen" },
+                { pl: "stary", en: "old", ein: "dlo" },
+              ],
+            },
+            {
+              type: "word-to-einpanding",
+              items: [
+                { pl: "kot", en: "cat", ein: "tac" },
+                { pl: "pies", en: "dog", ein: "god" },
+                { pl: "dom", en: "home", ein: "emoh" },
+                { pl: "woda", en: "water", ein: "retaw" },
+                { pl: "jedzenie", en: "food", ein: "doof" },
+                { pl: "miłość", en: "love", ein: "evol" },
+                { pl: "życie", en: "life", ein: "efil" },
+                { pl: "czas", en: "time", ein: "emit" },
+                { pl: "dzień", en: "day", ein: "yad" },
+                { pl: "noc", en: "night", ein: "thgin" },
+              ],
+            },
+            {
+              type: "einpanding-to-word",
+              items: [
+                { pl: "kot", en: "cat", ein: "tac" },
+                { pl: "pies", en: "dog", ein: "god" },
+                { pl: "dom", en: "home", ein: "emoh" },
+                { pl: "woda", en: "water", ein: "retaw" },
+                { pl: "jedzenie", en: "food", ein: "doof" },
+                { pl: "miłość", en: "love", ein: "evol" },
+                { pl: "życie", en: "life", ein: "efil" },
+                { pl: "czas", en: "time", ein: "emit" },
+                { pl: "dzień", en: "day", ein: "yad" },
+                { pl: "noc", en: "night", ein: "thgin" },
+              ],
+            },
+            {
+              type: "word-to-einpanding",
+              items: [
+                { pl: "przyjaciel", en: "friend", ein: "dneirf" },
+                { pl: "świat", en: "world", ein: "dlrow" },
+                { pl: "pieniądze", en: "money", ein: "yenom" },
+                { pl: "telefon", en: "phone", ein: "enohp" },
+                { pl: "gra", en: "game", ein: "emag" },
+                { pl: "muzyka", en: "music", ein: "cisum" },
+                { pl: "praca", en: "work", ein: "krow" },
+                { pl: "miasto", en: "city", ein: "ytic" },
+                { pl: "rok", en: "year", ein: "raey" },
+              ],
+            },
+          ],
+        },
+        // Poziom 3: Zdania
+        3: {
+          name: "Zdania",
+          lessons: [
+            {
+              type: "sentence-to-einpanding",
+              items: [
+                { pl: "ja jestem", en: "I am", ein: "ma i" },
+                { pl: "ty jesteś", en: "you are", ein: "era uoy" },
+                { pl: "to jest", en: "it is", ein: "si ti" },
+                { pl: "my mamy", en: "we have", ein: "evah ew" },
+                { pl: "oni idą", en: "they go", ein: "og yeht" },
+              ],
+            },
+            {
+              type: "einpanding-to-sentence",
+              items: [
+                { pl: "ja jestem", en: "I am", ein: "ma i" },
+                { pl: "ty jesteś", en: "you are", ein: "era uoy" },
+                { pl: "to jest", en: "it is", ein: "si ti" },
+                { pl: "my mamy", en: "we have", ein: "evah ew" },
+                { pl: "oni idą", en: "they go", ein: "og yeht" },
+              ],
+            },
+            {
+              type: "sentence-to-einpanding",
+              items: [
+                {
+                  pl: "cześć przyjacielu",
+                  en: "hello friend",
+                  ein: "olleh dneirf",
+                },
+                { pl: "dobry dzień", en: "good day", ein: "doog yad" },
+                { pl: "kocham cię", en: "I love you", ein: "i evol uoy" },
+                { pl: "jak się masz", en: "how are you", ein: "woh era uoy" },
+                { pl: "do zobaczenia", en: "see you", ein: "ees uoy" },
+              ],
+            },
+            {
+              type: "sentence-to-einpanding",
+              items: [
+                { pl: "mam na imię", en: "my name is", ein: "ym eman si" },
+                { pl: "mam 2 koty", en: "I have 2 cats", ein: "i evah 2 stac" },
+                {
+                  pl: "świat jest duży",
+                  en: "the world is big",
+                  ein: "eht dlrow si gib",
+                },
+                {
+                  pl: "życie jest dobre",
+                  en: "life is good",
+                  ein: "efil si doog",
+                },
+              ],
+            },
+          ],
+        },
+        // Poziom 4: Konwersacje
+        4: {
+          name: "Konwersacje",
+          lessons: [
+            {
+              type: "dialogue",
+              items: [
+                { q: "ih", a: "cześć", hint: "Co to znaczy?" },
+                {
+                  q: 'Jak powiedzieć "jak się masz" w Einpanding?',
+                  a: "woh era uoy",
+                  hint: "",
+                },
+                { q: "doog ma i", a: "jestem dobry", hint: "Co to znaczy?" },
+                { q: "Przetłumacz: dziękuję", a: "sknaht", hint: "" },
+              ],
+            },
+            {
+              type: "free-translate",
+              items: [
+                {
+                  pl: "Mam na imię Anna i mam 25 lat",
+                  en: "My name is Anna and I am 25 years old",
+                },
+                { pl: "Mieszkam w dużym mieście", en: "I live in a big city" },
+                { pl: "Mam dwóch przyjaciół", en: "I have two friends" },
+              ],
+            },
+          ],
+        },
+      };
+
+      // Test poziomujący
+      const placementTestQuestions = [
+        { level: 1, type: "symbol-to-letter", symbol: "a", answer: "a" },
+        { level: 1, type: "symbol-to-letter", symbol: "k", answer: "k" },
+        { level: 1, type: "number-phonetic", number: "5", answer: "fem" },
+        { level: 2, type: "word-to-einpanding", word: "cześć", answer: "ih" },
+        { level: 2, type: "word-to-einpanding", word: "kot", answer: "tac" },
+        {
+          level: 2,
+          type: "einpanding-to-word",
+          einpanding: "doog",
+          answer: "dobry",
+        },
+        {
+          level: 3,
+          type: "sentence-to-einpanding",
+          sentence: "ja jestem",
+          answer: "ma i",
+        },
+        {
+          level: 3,
+          type: "sentence-to-einpanding",
+          sentence: "ty jesteś",
+          answer: "era uoy",
+        },
+        {
+          level: 4,
+          type: "free-translate",
+          text: "cześć przyjacielu",
+          answer: "olleh dneirf",
+        },
+        {
+          level: 4,
+          type: "free-translate",
+          text: "kocham cię",
+          answer: "i evol uoy",
+        },
+      ];
+
+      let currentLevel = 1;
+      let currentLesson = 0;
+      let currentQuestion = 0;
+      let correctAnswers = 0;
+      let lessonQuestions = [];
+
+      // Zapisywany postęp
+      let courseProgress = JSON.parse(
+        localStorage.getItem("einpandingCourse") || "null"
+      ) || {
+        started: false,
+        currentLevel: 1,
+        lessons: { 1: 0, 2: 0, 3: 0, 4: 0 },
+        totalXP: 0,
+        streak: 0,
+        lastDate: null,
+      };
+
+      // Test poziomujący
+      let testQuestion = 0;
+      let testScores = { 1: 0, 2: 0, 3: 0, 4: 0 };
+
+      function saveCourseProgress() {
+        localStorage.setItem(
+          "einpandingCourse",
+          JSON.stringify(courseProgress)
+        );
+      }
+
+      function showCourse() {
+        document.getElementById("translatorView").style.display = "none";
+        document.getElementById("courseView").style.display = "block";
+
+        if (!courseProgress.started) {
+          // Pierwszy raz - pokaż ekran wyboru
+          showWelcomeScreen();
+        } else {
+          // Kontynuuj kurs
+          showCourseMain();
+        }
+      }
+
+      function showWelcomeScreen() {
+        document.getElementById("welcomeScreen").style.display = "block";
+        document.getElementById("placementTest").style.display = "none";
+        document.getElementById("courseMain").style.display = "none";
+        document.getElementById("lessonView").style.display = "none";
+        document.getElementById("lessonSummary").style.display = "none";
+      }
+
+      function showCourseMain() {
+        document.getElementById("welcomeScreen").style.display = "none";
+        document.getElementById("placementTest").style.display = "none";
+        document.getElementById("courseMain").style.display = "block";
+        document.getElementById("lessonView").style.display = "none";
+        document.getElementById("lessonSummary").style.display = "none";
+
+        updateCourseUI();
+        checkStreak();
+      }
+
+      function updateCourseUI() {
+        // Aktualizuj statystyki
+        document.getElementById("totalXP").textContent = courseProgress.totalXP;
+        document.getElementById("streakCount").textContent =
+          courseProgress.streak;
+
+        // Aktualizuj ścieżkę
+        for (let level = 1; level <= 4; level++) {
+          const node = document.getElementById("node" + level);
+          const lessonsContainer = document.getElementById("lessons" + level);
+          const totalLessons = courseData[level].lessons.length;
+          const completedLessons = courseProgress.lessons[level];
+
+          // Status node'a
+          node.classList.remove("completed", "current", "locked");
+          if (completedLessons >= totalLessons) {
+            node.classList.add("completed");
+          } else if (level === courseProgress.currentLevel) {
+            node.classList.add("current");
+          } else if (level > courseProgress.currentLevel) {
+            node.classList.add("locked");
+          }
+
+          // Kropki lekcji
+          lessonsContainer.innerHTML = "";
+          for (let i = 0; i < totalLessons; i++) {
+            const dot = document.createElement("div");
+            dot.className = "lesson-dot";
+            dot.textContent = i + 1;
+
+            if (i < completedLessons) {
+              dot.classList.add("completed");
+            } else if (
+              i === completedLessons &&
+              level === courseProgress.currentLevel
+            ) {
+              dot.classList.add("current");
+            } else if (
+              level > courseProgress.currentLevel ||
+              i > completedLessons
+            ) {
+              dot.classList.add("locked");
+            }
+
+            if (!dot.classList.contains("locked")) {
+              dot.addEventListener("click", () => startLesson(level, i));
+            }
+
+            lessonsContainer.appendChild(dot);
+          }
+        }
+
+        // Konektory
+        document.querySelectorAll(".path-connector").forEach((conn, i) => {
+          conn.classList.remove("completed");
+          if (
+            courseProgress.lessons[i + 1] >= courseData[i + 1].lessons.length
+          ) {
+            conn.classList.add("completed");
+          }
+        });
+      }
+
+      function checkStreak() {
+        const today = new Date().toDateString();
+        if (courseProgress.lastDate !== today) {
+          const yesterday = new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          if (courseProgress.lastDate === yesterday.toDateString()) {
+            // Kontynuacja streaka
+          } else if (courseProgress.lastDate) {
+            // Przerwany streak
+            courseProgress.streak = 0;
+          }
+        }
+      }
+
+      function startFromLevel(level) {
+        courseProgress.started = true;
+        courseProgress.currentLevel = level;
+        // Odblokuj poprzednie poziomy jako ukończone
+        for (let i = 1; i < level; i++) {
+          courseProgress.lessons[i] = courseData[i].lessons.length;
+        }
+        saveCourseProgress();
+        showCourseMain();
+      }
+
+      function startPlacementTest() {
+        document.getElementById("welcomeScreen").style.display = "none";
+        document.getElementById("placementTest").style.display = "block";
+        testQuestion = 0;
+        testScores = { 1: 0, 2: 0, 3: 0, 4: 0 };
+        showTestQuestion();
+      }
+
+      function showTestQuestion() {
+        if (testQuestion >= placementTestQuestions.length) {
+          finishPlacementTest();
+          return;
+        }
+
+        const q = placementTestQuestions[testQuestion];
+        const area = document.getElementById("testQuestionArea");
+        const input = document.getElementById("testAnswerInput");
+        const feedback = document.getElementById("testFeedback");
+        const nextBtn = document.getElementById("nextTestQuestion");
+
+        feedback.style.display = "none";
+        nextBtn.style.display = "none";
+        input.value = "";
+        input.disabled = false;
+        input.focus();
+
+        document.getElementById("testProgress").textContent =
+          testQuestion + 1 + " / " + placementTestQuestions.length;
+
+        let html = "";
+        if (q.type === "symbol-to-letter") {
+          const canvas = drawSymbol(q.symbol, 60);
+          html = `<div class="question-text">Jaka to litera?</div><div class="question-symbols" id="testSymbols"></div>`;
+          area.innerHTML = html;
+          document.getElementById("testSymbols").appendChild(canvas);
+        } else if (q.type === "number-phonetic") {
+          const canvas = drawSymbol(q.number, 60);
+          html = `<div class="question-text">Jak wymawia się tę cyfrę?</div><div class="question-symbols" id="testSymbols"></div>`;
+          area.innerHTML = html;
+          document.getElementById("testSymbols").appendChild(canvas);
+        } else if (
+          q.type === "word-to-einpanding" ||
+          q.type === "sentence-to-einpanding" ||
+          q.type === "free-translate"
+        ) {
+          html = `<div class="question-text">Przetłumacz na Einpanding:</div>
+                <div class="question-text" style="color: #00d4ff; font-size: 1.4rem;">${
+                  q.word || q.sentence || q.text
+                }</div>`;
+          area.innerHTML = html;
+        } else if (q.type === "einpanding-to-word") {
+          html = `<div class="question-text">Co to znaczy?</div>
+                <div class="question-text" style="color: #00d4ff; font-size: 1.4rem;">${q.einpanding}</div>`;
+          area.innerHTML = html;
+        }
+      }
+
+      function checkTestAnswer() {
+        const input = document.getElementById("testAnswerInput");
+        const feedback = document.getElementById("testFeedback");
+        const nextBtn = document.getElementById("nextTestQuestion");
+        const q = placementTestQuestions[testQuestion];
+
+        const userAnswer = input.value.trim().toLowerCase();
+        const correct = userAnswer === q.answer.toLowerCase();
+
+        input.disabled = true;
+
+        if (correct) {
+          testScores[q.level]++;
+          feedback.textContent = "✓ Dobrze!";
+          feedback.className = "feedback correct";
+        } else {
+          feedback.textContent = "✗ Poprawna odpowiedź: " + q.answer;
+          feedback.className = "feedback wrong";
+        }
+
+        nextBtn.style.display = "block";
+      }
+
+      function nextTestQuestion() {
+        testQuestion++;
+        showTestQuestion();
+      }
+
+      function finishPlacementTest() {
+        // Określ poziom na podstawie wyników
+        let recommendedLevel = 1;
+
+        if (testScores[4] >= 1) recommendedLevel = 4;
+        else if (testScores[3] >= 1) recommendedLevel = 3;
+        else if (testScores[2] >= 2) recommendedLevel = 2;
+
+        startFromLevel(recommendedLevel);
+      }
+
+      function showTranslator() {
+        document.getElementById("translatorView").style.display = "block";
+        document.getElementById("courseView").style.display = "none";
+      }
+
+      function startLesson(level, lessonIndex) {
+        currentLevel = level;
+        currentLesson = lessonIndex;
+
+        const lesson = courseData[level].lessons[currentLesson];
+        currentQuestion = 0;
+        correctAnswers = 0;
+
+        // Generate questions
+        lessonQuestions = generateQuestions(lesson);
+
+        document.getElementById("courseMain").style.display = "none";
+        document.getElementById("lessonView").style.display = "block";
+        document.getElementById("lessonTitle").textContent =
+          courseData[level].name + " - Lekcja " + (currentLesson + 1);
+
+        showQuestion();
+      }
+
+      function generateQuestions(lesson) {
+        const questions = [];
+        let items = [...lesson.items]; // Kopia
+
+        // Pomieszaj jeśli shuffle
+        if (lesson.shuffle) {
+          items = items.sort(() => Math.random() - 0.5);
+        }
+
+        for (let item of items) {
+          if (lesson.type === "symbol-to-letter") {
+            questions.push({
+              type: "symbol-to-letter",
+              symbol: item,
+              answer: item,
+              hint: "Jaka to litera/cyfra?",
+            });
+          } else if (lesson.type === "letter-to-symbol") {
+            questions.push({
+              type: "letter-to-symbol",
+              letter: item,
+              answer: item,
+              hint: "Wpisz tę literę",
+            });
+          } else if (
+            lesson.type === "mixed-alphabet" ||
+            lesson.type === "mixed-all"
+          ) {
+            // Losowo wybierz typ pytania
+            const rand = Math.random();
+            if (rand < 0.5) {
+              questions.push({
+                type: "symbol-to-letter",
+                symbol: item,
+                answer: item,
+                hint: "Jaka to litera/cyfra?",
+              });
+            } else {
+              questions.push({
+                type: "letter-to-symbol",
+                letter: item,
+                answer: item,
+                hint: "Wpisz to co widzisz",
+              });
+            }
+          } else if (lesson.type === "number-phonetic") {
+            questions.push({
+              type: "number-phonetic",
+              number: item,
+              answer: ones[parseInt(item)],
+              hint: "Jak wymawia się tę cyfrę?",
+            });
+          } else if (lesson.type === "word-to-einpanding") {
+            // Nowy format: {pl, en, ein}
+            questions.push({
+              type: "word-to-einpanding",
+              word: item.pl,
+              english: item.en,
+              answer: item.ein.toLowerCase(),
+              hint: "Przetłumacz na Einpanding",
+            });
+          } else if (lesson.type === "einpanding-to-word") {
+            // Nowy format: {pl, en, ein}
+            questions.push({
+              type: "einpanding-to-word",
+              einpanding: item.ein,
+              answer: item.pl.toLowerCase(),
+              hint: "Co to znaczy po polsku?",
+            });
+          } else if (lesson.type === "sentence-to-einpanding") {
+            // Nowy format: {pl, en, ein}
+            questions.push({
+              type: "sentence-to-einpanding",
+              sentence: item.pl,
+              english: item.en,
+              answer: item.ein.toLowerCase(),
+              hint: "Przetłumacz zdanie na Einpanding",
+            });
+          } else if (lesson.type === "einpanding-to-sentence") {
+            // Nowy format: {pl, en, ein}
+            questions.push({
+              type: "einpanding-to-sentence",
+              einpanding: item.ein,
+              answer: item.pl.toLowerCase(),
+              hint: "Co oznacza to zdanie po polsku?",
+            });
+          } else if (lesson.type === "dialogue") {
+            questions.push({
+              type: "dialogue",
+              question: item.q,
+              answer: item.a.toLowerCase(),
+              hint: item.hint || "Odpowiedz",
+            });
+          } else if (lesson.type === "free-translate") {
+            // Nowy format: {pl, en}
+            const words = item.en.split(" ");
+            const ein = words
+              .map((w) => w.split("").reverse().join(""))
+              .join(" ");
+            questions.push({
+              type: "free-translate",
+              text: item.pl,
+              english: item.en,
+              answer: ein.toLowerCase(),
+              hint: "Przetłumacz na Einpanding",
+            });
+          }
+        }
+
+        return questions;
+      }
+
+      // Dźwięki
+      const audioContext = new (window.AudioContext ||
+        window.webkitAudioContext)();
+
+      function playSound(type) {
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+
+        if (type === "correct") {
+          oscillator.frequency.value = 880; // Wysoki dźwięk
+          oscillator.type = "sine";
+          gainNode.gain.value = 0.3;
+        } else if (type === "wrong") {
+          oscillator.frequency.value = 220; // Niski dźwięk
+          oscillator.type = "square";
+          gainNode.gain.value = 0.2;
+        } else if (type === "success") {
+          // Melodyjka sukcesu
+          oscillator.frequency.value = 523; // C5
+          oscillator.type = "sine";
+          gainNode.gain.value = 0.3;
+          oscillator.start();
+          oscillator.frequency.setValueAtTime(
+            659,
+            audioContext.currentTime + 0.1
+          ); // E5
+          oscillator.frequency.setValueAtTime(
+            784,
+            audioContext.currentTime + 0.2
+          ); // G5
+          oscillator.stop(audioContext.currentTime + 0.3);
+          return;
+        }
+
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 0.1);
+      }
+
+      function showQuestion() {
+        const q = lessonQuestions[currentQuestion];
+        const area = document.getElementById("questionArea");
+        const input = document.getElementById("answerInput");
+        const feedback = document.getElementById("feedback");
+        const nextBtn = document.getElementById("nextQuestion");
+
+        feedback.className = "feedback";
+        feedback.style.display = "none";
+        nextBtn.style.display = "none";
+        input.value = "";
+        input.disabled = false;
+        input.style.borderColor = "#444";
+        input.style.color = "#fff";
+        input.focus();
+        lastInputLength = 0;
+        lastCorrectState = null;
+        answerLocked = false;
+
+        // Update progress
+        document.getElementById("lessonScore").textContent =
+          correctAnswers + " / " + lessonQuestions.length;
+        document.getElementById("lessonProgressFill").style.width =
+          (currentQuestion / lessonQuestions.length) * 100 + "%";
+
+        let html = "";
+
+        if (q.type === "symbol-to-letter" || q.type === "letter-to-symbol") {
+          const char = q.symbol || q.letter;
+          const canvas = drawSymbol(char, 60);
+          html = `<div class="question-text">${q.hint}</div>
+                <div class="question-symbols" id="qSymbols"></div>`;
+          area.innerHTML = html;
+          document.getElementById("qSymbols").appendChild(canvas);
+        } else if (q.type === "number-phonetic") {
+          const canvas = drawSymbol(q.number, 60);
+          html = `<div class="question-text">${q.hint}</div>
+                <div class="question-symbols" id="qSymbols"></div>`;
+          area.innerHTML = html;
+          document.getElementById("qSymbols").appendChild(canvas);
+        } else if (
+          q.type === "word-to-einpanding" ||
+          q.type === "sentence-to-einpanding" ||
+          q.type === "free-translate"
+        ) {
+          html = `<div class="question-text">${q.hint}</div>
+                <div class="question-text" style="color: #00d4ff; font-size: 1.4rem;">${
+                  q.word || q.sentence || q.text
+                }</div>`;
+          area.innerHTML = html;
+        } else if (
+          q.type === "einpanding-to-word" ||
+          q.type === "einpanding-to-sentence"
+        ) {
+          html = `<div class="question-text">${q.hint}</div>
+                <div class="question-symbols" id="qSymbols"></div>`;
+          area.innerHTML = html;
+          renderSymbolsTo(q.einpanding, document.getElementById("qSymbols"));
+        } else if (q.type === "dialogue") {
+          html = `<div class="question-text">${q.hint}</div>
+                <div class="question-text" style="color: #00d4ff;">${q.question}</div>`;
+          area.innerHTML = html;
+        }
+      }
+
+      // Sprawdzanie na bieżąco - z blokowaniem po błędzie
+      let lastInputLength = 0;
+      let lastCorrectState = null;
+      let answerLocked = false;
+
+      function checkInputLive() {
+        const input = document.getElementById("answerInput");
+        const q = lessonQuestions[currentQuestion];
+        if (!q || input.disabled) return;
+
+        const userAnswer = input.value.toLowerCase();
+        const correctAnswer = q.answer.toLowerCase();
+
+        if (userAnswer.length === 0) {
+          input.style.borderColor = "#444";
+          input.style.color = "#fff";
+          lastCorrectState = null;
+          return;
+        }
+
+        const isCorrectSoFar = correctAnswer.startsWith(userAnswer);
+        const isComplete = userAnswer === correctAnswer;
+
+        if (isComplete) {
+          input.style.borderColor = "#00ff88";
+          input.style.color = "#00ff88";
+          answerLocked = true;
+          if (lastCorrectState !== "complete") {
+            playSound("success");
+            lastCorrectState = "complete";
+            // Auto-sprawdź
+            setTimeout(() => {
+              if (!input.disabled) checkAnswer();
+            }, 400);
+          }
+        } else if (isCorrectSoFar && !answerLocked) {
+          input.style.borderColor = "#00d4ff";
+          input.style.color = "#00d4ff";
+          lastCorrectState = "correct";
+        } else {
+          // Błąd - zablokuj!
+          input.style.borderColor = "#ff6b6b";
+          input.style.color = "#ff6b6b";
+          if (!answerLocked) {
+            answerLocked = true;
+            playSound("wrong");
+            lastCorrectState = "wrong";
+            // Auto-sprawdź po błędzie
+            setTimeout(() => {
+              if (!input.disabled) checkAnswer();
+            }, 600);
+          }
+        }
+
+        lastInputLength = userAnswer.length;
+      }
+
+      // Blokuj backspace gdy zablokowane
+      function handleKeyDown(e) {
+        if (answerLocked && (e.key === "Backspace" || e.key === "Delete")) {
+          e.preventDefault();
+        }
+      }
+
+      function renderSymbolsTo(text, container) {
+        container.innerHTML = "";
+        const size = 35;
+        for (let char of text) {
+          if (char === " ") {
+            const space = document.createElement("div");
+            space.style.width = "15px";
+            container.appendChild(space);
+          } else if (alphabet[char.toLowerCase()] || digits[char]) {
+            const canvas = drawSymbol(char, size);
+            container.appendChild(canvas);
+          }
+        }
+      }
+
+      function checkAnswer() {
+        const input = document.getElementById("answerInput");
+        const feedback = document.getElementById("feedback");
+        const nextBtn = document.getElementById("nextQuestion");
+        const q = lessonQuestions[currentQuestion];
+
+        const userAnswer = input.value.trim().toLowerCase();
+        const correct = userAnswer === q.answer.toLowerCase();
+
+        input.disabled = true;
+        feedback.style.display = "block";
+
+        if (correct) {
+          correctAnswers++;
+          feedback.textContent = "✓ Dobrze!";
+          feedback.className = "feedback correct";
+        } else {
+          feedback.innerHTML =
+            "✗ Poprawna odpowiedź: <strong>" + q.answer + "</strong>";
+          feedback.className = "feedback wrong";
+        }
+
+        document.getElementById("lessonScore").textContent =
+          correctAnswers + " / " + lessonQuestions.length;
+        nextBtn.style.display = "block";
+      }
+
+      function nextQuestion() {
+        currentQuestion++;
+
+        if (currentQuestion >= lessonQuestions.length) {
+          // Lesson complete
+          showLessonSummary();
+        } else {
+          showQuestion();
+        }
+      }
+
+      function showLessonSummary() {
+        document.getElementById("lessonView").style.display = "none";
+        document.getElementById("lessonSummary").style.display = "block";
+
+        const xpEarned = correctAnswers * 10;
+        document.getElementById("summaryCorrect").textContent =
+          correctAnswers + "/" + lessonQuestions.length;
+        document.getElementById("summaryXP").textContent = xpEarned;
+
+        // Update progress
+        if (correctAnswers >= lessonQuestions.length * 0.7) {
+          courseProgress.lessons[currentLevel] = Math.max(
+            courseProgress.lessons[currentLevel],
+            currentLesson + 1
+          );
+          courseProgress.totalXP += xpEarned;
+
+          // Sprawdź czy odblokować następny poziom
+          if (
+            courseProgress.lessons[currentLevel] >=
+            courseData[currentLevel].lessons.length
+          ) {
+            if (currentLevel < 4) {
+              courseProgress.currentLevel = currentLevel + 1;
+            }
+          }
+
+          // Aktualizuj streak
+          const today = new Date().toDateString();
+          if (courseProgress.lastDate !== today) {
+            courseProgress.streak++;
+            courseProgress.lastDate = today;
+          }
+
+          saveCourseProgress();
+        }
+      }
+
+      function continueCourse() {
+        document.getElementById("lessonSummary").style.display = "none";
+        showCourseMain();
+      }
+
+      // Event listeners dla kursu
+      document
+        .getElementById("courseBtn")
+        .addEventListener("click", showCourse);
+      document
+        .getElementById("backToTranslator")
+        .addEventListener("click", showTranslator);
+      document
+        .getElementById("checkAnswer")
+        .addEventListener("click", checkAnswer);
+      document
+        .getElementById("nextQuestion")
+        .addEventListener("click", nextQuestion);
+      document
+        .getElementById("continueCourse")
+        .addEventListener("click", continueCourse);
+      document
+        .getElementById("takeTestBtn")
+        .addEventListener("click", startPlacementTest);
+      document
+        .getElementById("checkTestAnswer")
+        .addEventListener("click", checkTestAnswer);
+      document
+        .getElementById("nextTestQuestion")
+        .addEventListener("click", nextTestQuestion);
+
+      document
+        .getElementById("answerInput")
+        .addEventListener("keypress", function (e) {
+          if (e.key === "Enter") {
+            if (
+              document.getElementById("nextQuestion").style.display === "block"
+            ) {
+              nextQuestion();
+            } else {
+              checkAnswer();
+            }
+          }
+        });
+
+      document
+        .getElementById("answerInput")
+        .addEventListener("input", checkInputLive);
+      document
+        .getElementById("answerInput")
+        .addEventListener("keydown", handleKeyDown);
+
+      document
+        .getElementById("testAnswerInput")
+        .addEventListener("keypress", function (e) {
+          if (e.key === "Enter") {
+            if (
+              document.getElementById("nextTestQuestion").style.display ===
+              "block"
+            ) {
+              nextTestQuestion();
+            } else {
+              checkTestAnswer();
+            }
+          }
+        });
+
+      document.querySelectorAll(".start-option").forEach((option) => {
+        option.addEventListener("click", function () {
+          const level = parseInt(this.dataset.start);
+          startFromLevel(level);
+        });
+      });
+
+      document.querySelectorAll(".path-node").forEach((node) => {
+        node.addEventListener("click", function () {
+          const level = parseInt(this.closest(".path-level").dataset.level);
+          if (!this.classList.contains("locked")) {
+            const lessonIndex = courseProgress.lessons[level] || 0;
+            if (lessonIndex < courseData[level].lessons.length) {
+              startLesson(level, lessonIndex);
+            }
+          }
+        });
+      });
+
+      // Reset kursu
+      document
+        .getElementById("resetCourseBtn")
+        .addEventListener("click", function () {
+          if (
+            confirm(
+              "⚠️ UWAGA!\n\nCzy na pewno chcesz zresetować kurs?\n\n🗑️ STRACISZ WSZYSTKO:\n• Cały postęp\n• Wszystkie XP (" +
+                courseProgress.totalXP +
+                ")\n• Streak (" +
+                courseProgress.streak +
+                " dni)\n• Ukończone lekcje\n\nTej operacji NIE MOŻNA cofnąć!"
+            )
+          ) {
+            if (
+              confirm("🔴 OSTATNIE OSTRZEŻENIE!\n\nNaprawdę usunąć WSZYSTKO?")
+            ) {
+              // Reset
+              courseProgress = {
+                started: false,
+                currentLevel: 1,
+                lessons: { 1: 0, 2: 0, 3: 0, 4: 0 },
+                totalXP: 0,
+                streak: 0,
+                lastDate: null,
+              };
+              localStorage.removeItem("einpandingCourse");
+              saveCourseProgress();
+              showWelcomeScreen();
+            }
+          }
+        });
+    </script>
+  </body>
+</html>
